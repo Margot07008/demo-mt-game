@@ -137,27 +137,27 @@ const MAPS = [
     "#.............#",
     "###############",
   ],
-  // Level 6 — corridors (бывший L5)
+  // Level 6 — mirror: периметр, двойник-зеркало, кубики парами
   [
     "###############",
     "#.............#",
-    "#.###.....###.#",
-    "#.###.....###.#",
     "#.............#",
-    "#.....###.....#",
-    "#.....###.....#",
     "#.............#",
-    "#.###.....###.#",
-    "#.###.....###.#",
     "#.............#",
-    "#.###.....###.#",
-    "#.###.....###.#",
     "#.............#",
-    "#.....###.....#",
-    "#.....###.....#",
     "#.............#",
-    "#.###.....###.#",
-    "#.###.....###.#",
+    "#.............#",
+    "#.............#",
+    "#.............#",
+    "#.............#",
+    "#.............#",
+    "#.............#",
+    "#.............#",
+    "#.............#",
+    "#.............#",
+    "#.............#",
+    "#.............#",
+    "#.............#",
     "#.............#",
     "###############",
   ],
@@ -175,7 +175,7 @@ const LEVELS = [
   { goals: { code: 7,  data: 7,  tech: 7  }, wrap: true,  mode: 'night-cone', hint: "Ночь. Стен нет, есть только свет фары. Каждая собранная технология делает луч шире." },
   { goals: { code: 8,  data: 8,  tech: 8  }, wrap: false, mode: 'perimeter',  hint: "Стены по периметру и блоки в середине. Прокладывай маршрут заранее." },
   { goals: { code: 9,  data: 9,  tech: 9  }, wrap: false, mode: 'portals',    hint: "Service mesh: две пары порталов в случайных местах. Заходишь в один — выходишь из парного." },
-  { goals: { code: 10, data: 10, tech: 10 }, wrap: false, mode: 'corridors',  hint: "Финальный челлендж: коридоры. Без права на промах." },
+  { goals: { code: 10, data: 10, tech: 10 }, wrap: false, mode: 'mirror',     hint: "Зеркало. С тобой едет двойник в противоположной стороне поля. Береги обоих — кубики появляются парами." },
 ];
 
 function currentTickInterval() {
@@ -427,7 +427,7 @@ function startLevel() {
   // reset per-level state (length resets, lives refill, speed back to minimum)
   state.collected = { code: 0, data: 0, tech: 0 };
   state.lives = START_LIVES;
-  state.snake = [{ x: 7, y: 18 }, { x: 7, y: 19 }, { x: 7, y: 20 }];
+  state.snake = [{ x: 7, y: 17 }, { x: 7, y: 18 }, { x: 7, y: 19 }];
   state.dir = { x: 0, y: -1 };
   state.pendingDir = null;
   state.items = [];
@@ -689,15 +689,31 @@ function tick() {
   // collisions
   const outOfBounds = !wrap && (newHead.x < 0 || newHead.x >= COLS || newHead.y < 0 || newHead.y >= ROWS);
   const hitWall = state.walls.has(`${newHead.x},${newHead.y}`);
-  // phantom-режим пропускает self-collision
+  // phantom-режим пропускает self-collision (и twin-collision тоже — полный призрак)
   const phantomActive = performance.now() < state.effects.phantomUntil;
   const hitSelf = !phantomActive && state.snake.some((s, i) =>
     i > 0 && i < state.snake.length - 1 &&
     s.x === newHead.x && s.y === newHead.y &&
     !(s.x === state.snake[0].x && s.y === state.snake[0].y && i === 1)
   );
+  // mirror: голова попадает в зеркальное тело (то же тело, но отражённое)
+  // или лобовое — игрок и twin приходят в одну клетку (центр поля)
+  let hitTwin = false;
+  if (!phantomActive && LEVELS[state.level].mode === 'mirror') {
+    const tx = COLS - 1 - newHead.x;
+    const ty = ROWS - 1 - newHead.y;
+    // лобовое (newHead === mirror(newHead)) — центральная клетка
+    if (tx === newHead.x && ty === newHead.y) hitTwin = true;
+    else {
+      // в любую клетку зеркального тела игрока
+      hitTwin = state.snake.some((s, i) =>
+        i < state.snake.length - 1 &&
+        s.x === tx && s.y === ty
+      );
+    }
+  }
 
-  if (outOfBounds || hitWall || hitSelf) {
+  if (outOfBounds || hitWall || hitSelf || hitTwin) {
     loseLife();
     return;
   }
@@ -710,14 +726,22 @@ function tick() {
     state.snake[0] = { x: tp.x, y: tp.y };
   }
 
-  // check pickup
-  const itemIdx = state.items.findIndex(it => it.x === state.snake[0].x && it.y === state.snake[0].y);
-  if (itemIdx >= 0) {
-    const item = state.items[itemIdx];
-    state.items.splice(itemIdx, 1);
-    handlePickup(item);
-    // snake grows: we DON'T pop the tail
-  } else {
+  // pickup: проверяем игрока и (если mirror-режим) twin'a
+  const isMirror = LEVELS[state.level].mode === 'mirror';
+  const playerEaten = consumeItemAt(state.snake[0]);
+  let twinEaten = null;
+  if (isMirror) {
+    const twinHead = mirrorPoint(state.snake[0]);
+    twinEaten = consumeItemAt(twinHead);
+    if (twinEaten) handlePickup(twinEaten);
+  }
+  if (playerEaten) handlePickup(playerEaten);
+
+  // рост змейки: оба съели → +2 длины, один → +1, никто → -tail
+  if (playerEaten && twinEaten) {
+    // дублируем последний сегмент, чтобы прибавить ещё 1 длины
+    state.snake.push({ ...state.snake[state.snake.length - 1] });
+  } else if (!playerEaten && !twinEaten) {
     state.snake.pop();
   }
 
@@ -847,6 +871,8 @@ function ensureItems() {
 
   if (lvl.mode === 'rush-hour') {
     ensureItemsRushHour(lvl);
+  } else if (lvl.mode === 'mirror') {
+    ensureItemsMirror(lvl);
   } else {
     // классический режим — на поле всегда по одному кубику каждой нужной категории
     const needed = [];
@@ -859,7 +885,33 @@ function ensureItems() {
   // mystery: маленький шанс спавна, если ещё нет на поле
   const hasMystery = state.items.some(i => i.type === 'mystery');
   if (!hasMystery && Math.random() < 0.06) {
-    spawnItem('mystery');
+    if (lvl.mode === 'mirror') spawnItemPairMirror('mystery');
+    else spawnItem('mystery');
+  }
+}
+
+// mirror-режим: кубики всегда появляются парами (оригинал + зеркало)
+function ensureItemsMirror(lvl) {
+  const needed = [];
+  if (state.collected.code < lvl.goals.code && !state.items.some(i => i.type === 'code')) needed.push('code');
+  if (state.collected.data < lvl.goals.data && !state.items.some(i => i.type === 'data')) needed.push('data');
+  if (state.collected.tech < lvl.goals.tech && !state.items.some(i => i.type === 'tech')) needed.push('tech');
+  needed.forEach(t => spawnItemPairMirror(t));
+}
+
+function spawnItemPairMirror(type) {
+  for (let i = 0; i < 200; i++) {
+    const cell = findEmptyCell();
+    if (!cell) return;
+    const mp = mirrorPoint(cell);
+    // центральная клетка зеркальна сама себе — пары не получится, пробуем ещё
+    if (mp.x === cell.x && mp.y === cell.y) continue;
+    if (state.walls.has(`${mp.x},${mp.y}`)) continue;
+    if (state.snake.some(s => s.x === mp.x && s.y === mp.y)) continue;
+    if (state.items.some(it => it.x === mp.x && it.y === mp.y)) continue;
+    state.items.push({ x: cell.x, y: cell.y, type });
+    state.items.push({ x: mp.x, y: mp.y, type });
+    return;
   }
 }
 
@@ -954,6 +1006,20 @@ function teleportThroughPortal(head) {
     if (p.bx === head.x && p.by === head.y) return { x: p.ax, y: p.ay };
   }
   return null;
+}
+
+/* --- mirror helpers --- */
+
+function mirrorPoint(p) {
+  return { x: COLS - 1 - p.x, y: ROWS - 1 - p.y };
+}
+
+function consumeItemAt(point) {
+  const idx = state.items.findIndex(it => it.x === point.x && it.y === point.y);
+  if (idx < 0) return null;
+  const item = state.items[idx];
+  state.items.splice(idx, 1);
+  return item;
 }
 
 /* ------------------------------------------------------------ *
@@ -1382,12 +1448,16 @@ function drawSnake(t) {
   const shielded = now < state.effects.shieldedUntil;
   const phantom  = now < state.effects.phantomUntil;
   const magnet   = now < state.effects.magnetUntil;
+  const isMirror = LEVELS[state.level].mode === 'mirror';
   const codeC = state.collected.code;
   const dataC = state.collected.data;
   const techC = state.collected.tech;
 
   // магнитные нити рисуем снизу — под змейкой
   if (magnet) drawMagnetLines();
+
+  // twin рисуем ПЕРВЫМ (под игроком), чтобы голова игрока была сверху
+  if (isMirror && state.snake.length) drawTwinSnake(t);
 
   const baseColor = shielded ? '#30D158' : (phantom ? '#5AC8FA' : t.snakeColor);
   const glowColor = shielded ? '#30D158' : (phantom ? '#5AC8FA' : t.snakeColor);
@@ -1411,6 +1481,55 @@ function drawSnake(t) {
   const head = state.snake[0];
   if (head) drawHeadUpgrades(head, t, dataC, techC);
   ctx.restore();
+}
+
+function drawTwinSnake(t) {
+  const twinColor = '#E6EAF5';
+  const twinGlow  = 'rgba(230, 234, 245, 0.35)';
+  const twinDir   = { x: -state.dir.x, y: -state.dir.y };
+
+  ctx.save();
+  ctx.globalAlpha = 0.75;
+  for (let i = state.snake.length - 1; i >= 0; i--) {
+    const m = mirrorPoint(state.snake[i]);
+    const isHead = i === 0;
+    drawTwinSegment(m, isHead, t, twinColor, twinGlow, twinDir);
+  }
+  ctx.restore();
+}
+
+function drawTwinSegment(seg, isHead, t, color, glow, dir) {
+  const px = seg.x * CELL;
+  const py = seg.y * CELL;
+  const pad = 2;
+  const r = t.cornerRadius;
+
+  ctx.save();
+  if (isHead) {
+    ctx.shadowColor = glow;
+    ctx.shadowBlur = 8;
+  }
+  ctx.fillStyle = color;
+  if (!isHead) ctx.globalAlpha = 0.78;
+  roundRect(ctx, px + pad, py + pad, CELL - pad * 2, CELL - pad * 2, isHead ? r : Math.max(2, r - 2));
+  ctx.fill();
+  ctx.restore();
+
+  // фара twin'a — в направлении его движения
+  if (isHead) {
+    ctx.save();
+    ctx.fillStyle = '#0F1430';
+    const cx = px + CELL / 2;
+    const cy = py + CELL / 2;
+    const lx = cx + dir.x * (CELL / 2 - 6) - 2;
+    const ly = cy + dir.y * (CELL / 2 - 6) - 2;
+    ctx.fillRect(lx, ly, 4, 4);
+    // окошко-полоса
+    ctx.fillStyle = 'rgba(15, 20, 48, 0.35)';
+    if (dir.x !== 0) ctx.fillRect(px + 8, py + CELL / 2 - 2, CELL - 16, 1);
+    else             ctx.fillRect(px + CELL / 2 - 2, py + 8, 1, CELL - 16);
+    ctx.restore();
+  }
 }
 
 function drawMagnetLines() {
