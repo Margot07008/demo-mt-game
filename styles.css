@@ -1401,6 +1401,72 @@ img, svg { display: block; max-width: 100%; }
 /* ============================================================
    Global toast (post-submit feedback)
    ============================================================ */
+/* DEV menu (level switcher, удалить перед продом) */
+.dev-menu {
+  position: fixed;
+  top: 10px;
+  right: 10px;
+  display: flex;
+  gap: 4px;
+  align-items: center;
+  background: rgba(0, 0, 0, 0.85);
+  border: 1px solid rgba(255, 214, 10, 0.35);
+  padding: 5px 8px;
+  border-radius: 8px;
+  z-index: 9999;
+  font-family: var(--f-mono);
+  font-size: 11px;
+  box-shadow: 0 6px 18px -6px rgba(0, 0, 0, 0.5);
+  pointer-events: auto;
+}
+.dev-menu__label {
+  color: var(--c-mystery);
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  margin-right: 4px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  background: transparent;
+  border: 0;
+  padding: 0;
+  font-family: var(--f-mono);
+  font-size: 11px;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.dev-menu__label:hover { color: #fff; }
+.dev-menu__caret {
+  display: inline-block;
+  font-size: 10px;
+  transition: transform .15s ease;
+}
+.dev-menu.is-collapsed .dev-menu__caret { transform: rotate(-90deg); }
+.dev-menu.is-collapsed .dev-menu__btn { display: none; }
+.dev-menu.is-collapsed { padding: 5px 8px; }
+.dev-menu__btn {
+  background: rgba(255, 255, 255, 0.06);
+  color: #fff;
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  padding: 4px 8px;
+  border-radius: 4px;
+  font-family: var(--f-mono);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1;
+  cursor: pointer;
+  transition: background .12s ease, border-color .12s ease;
+}
+.dev-menu__btn:hover {
+  background: var(--mt-red);
+  border-color: var(--mt-red);
+}
+.dev-menu__btn.is-current {
+  background: var(--mt-red);
+  border-color: var(--mt-red);
+  color: #fff;
+}
+
 .toast {
   position: fixed;
   bottom: 24px;

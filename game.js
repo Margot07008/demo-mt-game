@@ -89,31 +89,7 @@ const MAPS = [
     "...............",
     "...............",
   ],
-  // Level 4 — perimeter + центральные блоки (бывший L2)
-  [
-    "###############",
-    "#.............#",
-    "#.............#",
-    "#...###.......#",
-    "#...###.......#",
-    "#.............#",
-    "#.............#",
-    "#.......###...#",
-    "#.......###...#",
-    "#.............#",
-    "#.............#",
-    "#...###.......#",
-    "#...###.......#",
-    "#.............#",
-    "#.............#",
-    "#.......###...#",
-    "#.......###...#",
-    "#.............#",
-    "#.............#",
-    "#.............#",
-    "###############",
-  ],
-  // Level 5 — portals: периметр + центральная перегородка с двумя проходами
+  // Level 4 — portals: периметр + центральная перегородка с двумя проходами
   [
     "###############",
     "#.............#",
@@ -137,7 +113,7 @@ const MAPS = [
     "#.............#",
     "###############",
   ],
-  // Level 6 — mirror: периметр, двойник-зеркало, кубики парами
+  // Level 5 — mirror: периметр, двойник-зеркало, кубики парами
   [
     "###############",
     "#.............#",
@@ -170,12 +146,11 @@ const SPEEDUP_PER_PICKUP = 2;     // ms, на сколько уменьшает�
 
 // Конфиг каждого уровня: цели + флаг wrap-around + режим + подсказка
 const LEVELS = [
-  { goals: { code: 5,  data: 5,  tech: 5  }, wrap: true,  mode: 'open',       hint: "Открытое поле, края телепортируют на другую сторону. Раскатывайся." },
-  { goals: { code: 6,  data: 6,  tech: 6  }, wrap: false, mode: 'rush-hour',  hint: "Час пик в кольце. Стены по периметру; кубики приходят волнами и быстро уходят — успевай хватать." },
-  { goals: { code: 7,  data: 7,  tech: 7  }, wrap: true,  mode: 'night-cone', hint: "Ночь. Стен нет, есть только свет фары. Каждая собранная технология делает луч шире." },
-  { goals: { code: 8,  data: 8,  tech: 8  }, wrap: false, mode: 'perimeter',  hint: "Стены по периметру и блоки в середине. Прокладывай маршрут заранее." },
-  { goals: { code: 9,  data: 9,  tech: 9  }, wrap: false, mode: 'portals',    hint: "Service mesh: две пары порталов в случайных местах. Заходишь в один — выходишь из парного." },
-  { goals: { code: 10, data: 10, tech: 10 }, wrap: false, mode: 'mirror',     hint: "Зеркало. С тобой едет двойник в противоположной стороне поля. Береги обоих — кубики появляются парами." },
+  { goals: { code: 5, data: 5, tech: 5 }, wrap: true,  mode: 'open',       hint: "Открытое поле, края телепортируют на другую сторону. Раскатывайся." },
+  { goals: { code: 5, data: 5, tech: 5 }, wrap: false, mode: 'rush-hour',  hint: "Час пик в кольце. Стены по периметру; кубики приходят волнами и быстро уходят — успевай хватать." },
+  { goals: { code: 5, data: 5, tech: 5 }, wrap: true,  mode: 'night-cone', hint: "Ночь. Стен нет, есть только свет фары. Каждая собранная технология делает луч шире." },
+  { goals: { code: 5, data: 5, tech: 5 }, wrap: false, mode: 'portals',    hint: "Service mesh: две пары порталов в случайных местах. Заходишь в один — выходишь из парного." },
+  { goals: { code: 5, data: 5, tech: 5 }, wrap: false, mode: 'mirror',     hint: "Зеркало. С тобой едет двойник в противоположной стороне поля. Береги обоих — кубики появляются парами." },
 ];
 
 function currentTickInterval() {
@@ -331,6 +306,7 @@ function goto(name) {
   screens[name].classList.add('is-active');
   state.screen = name;
   window.scrollTo(0, 0);
+  updateDevMenu();
 
   if (name === 'game') {
     startLevel();
@@ -340,6 +316,16 @@ function goto(name) {
 }
 
 document.addEventListener('click', (e) => {
+  // DEV: переключение на конкретный уровень
+  const devBtn = e.target.closest('[data-dev-level]');
+  if (devBtn) {
+    const lvl = parseInt(devBtn.dataset.devLevel, 10) - 1;
+    if (Number.isFinite(lvl) && lvl >= 0 && lvl < LEVELS.length) {
+      jumpToLevel(lvl);
+    }
+    return;
+  }
+
   const t = e.target.closest('[data-action]');
   if (!t) return;
   const action = t.dataset.action;
@@ -421,6 +407,50 @@ function resetGame() {
   state.transport = null;
   state.onbIndex = 0;
   setOnbIndex(0);
+}
+
+/* --- DEV: быстрый переход на уровень --- */
+
+function jumpToLevel(idx) {
+  state.level = idx;
+  state.collected = { code: 0, data: 0, tech: 0 };
+  if (!state.transport) state.transport = 'metro'; // на случай, если ещё не выбран
+  goto('briefing');
+  updateBriefing();
+  updateDevMenu();
+}
+
+function renderDevMenu() {
+  const menu = document.getElementById('dev-menu');
+  if (!menu) return;
+  // удалить старые кнопки и сгенерировать актуальные по LEVELS.length
+  menu.querySelectorAll('[data-dev-level]').forEach(b => b.remove());
+  for (let i = 0; i < LEVELS.length; i++) {
+    const btn = document.createElement('button');
+    btn.className = 'dev-menu__btn';
+    btn.dataset.devLevel = String(i + 1);
+    btn.textContent = String(i + 1);
+    menu.appendChild(btn);
+  }
+  // восстановить состояние сворачивания
+  if (localStorage.getItem('mt-dev-collapsed') === '1') {
+    menu.classList.add('is-collapsed');
+  }
+  const toggle = document.getElementById('dev-toggle');
+  if (toggle && !toggle.dataset.bound) {
+    toggle.dataset.bound = '1';
+    toggle.addEventListener('click', () => {
+      menu.classList.toggle('is-collapsed');
+      localStorage.setItem('mt-dev-collapsed', menu.classList.contains('is-collapsed') ? '1' : '0');
+    });
+  }
+}
+
+function updateDevMenu() {
+  document.querySelectorAll('[data-dev-level]').forEach(btn => {
+    const n = parseInt(btn.dataset.devLevel, 10) - 1;
+    btn.classList.toggle('is-current', n === state.level);
+  });
 }
 
 function startLevel() {
@@ -1135,13 +1165,9 @@ function drawNightScene(t) {
   ctx.fillStyle = 'rgba(0, 0, 0, 0.99)';
   ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-  // 2. еле-различимые силуэты вне света
-  ctx.save();
-  ctx.globalAlpha = 0.08;
-  drawWallsLayer();
-  drawItemsLayer();
-  drawSnake(t);
-  ctx.restore();
+  // 2. еле-различимые плоские силуэты вне света (без glow/shadow,
+  //    иначе shadowBlur «прожигает» темноту и кубики горят)
+  drawFieldSilhouettes(t);
 
   if (!head) return;
 
@@ -1157,6 +1183,46 @@ function drawNightScene(t) {
 
   // 4. кромка света — мягкий цветной кант + большой glow
   drawLightHaloEdge(head, t);
+}
+
+function drawFieldSilhouettes(t) {
+  // Плоский рендер без shadowBlur: кубики и змейка просто заливка с низкой alpha.
+  // Иначе shadow в их обычных draw-функциях «прожигает» темноту.
+  ctx.save();
+  ctx.globalAlpha = 0.08;
+
+  // walls — без shadow (drawWall его и так не использует)
+  state.walls.forEach(key => {
+    const [x, y] = key.split(',').map(Number);
+    drawWall(x, y);
+  });
+
+  // кубики плоско
+  state.items.forEach(it => {
+    const px = it.x * CELL;
+    const py = it.y * CELL;
+    const pad = 4;
+    let color = '#fff';
+    if (it.type === 'code') color = '#00F0FF';
+    else if (it.type === 'data') color = '#BF5AF2';
+    else if (it.type === 'tech') color = '#FF9F0A';
+    else if (it.type === 'mystery') color = '#FFD60A';
+    ctx.fillStyle = color;
+    roundRect(ctx, px + pad, py + pad, CELL - pad * 2, CELL - pad * 2, 6);
+    ctx.fill();
+  });
+
+  // змейка плоско
+  ctx.fillStyle = t.snakeColor;
+  for (let i = state.snake.length - 1; i >= 0; i--) {
+    const s = state.snake[i];
+    const px = s.x * CELL;
+    const py = s.y * CELL;
+    const pad = 2;
+    roundRect(ctx, px + pad, py + pad, CELL - pad * 2, CELL - pad * 2, t.cornerRadius);
+    ctx.fill();
+  }
+  ctx.restore();
 }
 
 function getLightGeometry(head) {
@@ -2042,6 +2108,8 @@ $$('[data-form]').forEach(form => {
 
 setOnbIndex(0);
 updateBriefing();
+renderDevMenu();
+updateDevMenu();
 // первый рендер canvas, чтобы он не был чёрным до старта игры
 state.walls = parseWalls(MAPS[0]);
 state.snake = [{ x: 7, y: 18 }, { x: 7, y: 19 }, { x: 7, y: 20 }];
