@@ -1,0 +1,484 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, user-scalable=no" />
+  <meta name="theme-color" content="#0F1430" />
+  <title>ИТ на скорости — Московский транспорт</title>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@500;700;900&family=Manrope:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+
+  <!-- ============================================================
+       SCREEN 1 — LANDING
+       ============================================================ -->
+  <section class="screen screen--landing is-active" data-screen="landing">
+    <header class="landing__header">
+      <div class="logo">
+        <span class="logo__caret">&gt;</span>
+        <span class="logo__text">Московский транспорт<br/>— это <span class="logo__it">ИТ</span></span>
+      </div>
+      <div class="badge-stack" aria-hidden="true">
+        <span class="badge-stack__item">Управление</span>
+        <span class="badge-stack__item">Кадровых</span>
+        <span class="badge-stack__item">Сервисов</span>
+      </div>
+    </header>
+
+    <main class="landing__main">
+      <div class="landing__eyebrow">
+        <span class="dot"></span> Игровой спецпроект · Лето 2026
+      </div>
+      <h1 class="landing__title">
+        ИТ<br/>
+        <span class="landing__title-accent">на скорости</span>
+      </h1>
+      <p class="landing__lede">
+        Прокачай московский транспорт строками кода. Возглавь смену
+        в ИТ-команде, которая каждый день ускоряет город.
+      </p>
+
+      <button class="cta cta--primary" data-action="goto" data-target="onboarding">
+        <span class="cta__label">Начать смену</span>
+        <span class="cta__arrow" aria-hidden="true">→</span>
+      </button>
+
+      <div class="landing__meta">
+        <span>5 уровней</span>
+        <span class="dot-sep"></span>
+        <span>3 типа транспорта</span>
+        <span class="dot-sep"></span>
+        <span>~5 минут</span>
+      </div>
+
+      <!-- декоративные фигуры в духе брендового слайда -->
+      <div class="deco" aria-hidden="true">
+        <div class="deco__circle"></div>
+        <div class="deco__semicircle"></div>
+        <div class="deco__triangle deco__triangle--solid"></div>
+        <div class="deco__triangle deco__triangle--ghost"></div>
+        <div class="deco__line"></div>
+      </div>
+    </main>
+
+    <footer class="landing__features">
+      <article class="feature">
+        <div class="feature__num">01</div>
+        <h3 class="feature__title">Реальный стек</h3>
+        <p class="feature__text">Код, данные, технологии — три категории «прокачки», как в проде.</p>
+      </article>
+      <article class="feature">
+        <div class="feature__num">02</div>
+        <h3 class="feature__title">Прогрессия сложности</h3>
+        <p class="feature__text">От открытого поля до тоннелей с динамическими зонами темноты.</p>
+      </article>
+      <article class="feature">
+        <div class="feature__num">03</div>
+        <h3 class="feature__title">Инсайты по пути</h3>
+        <p class="feature__text">Между уровнями — факты о том, как ИТ-команда МТ держит город в ритме.</p>
+      </article>
+    </footer>
+  </section>
+
+  <!-- ============================================================
+       SCREEN 2 — ONBOARDING (3 slides)
+       ============================================================ -->
+  <section class="screen screen--onboarding" data-screen="onboarding">
+    <div class="onb">
+      <button class="onb__skip" data-action="goto" data-target="transport">Пропустить</button>
+
+      <div class="onb__track">
+        <article class="onb__slide is-active" data-onb="0">
+          <div class="onb__art onb__art--terminal">
+            <div class="term-line">$ npm run city --start</div>
+            <div class="term-line term-line--muted">// loading systems...</div>
+            <div class="term-line">&gt; <span class="caret-blink">ready</span></div>
+          </div>
+          <h2 class="onb__title">Ты — разработчик МТ</h2>
+          <p class="onb__text">
+            Сегодня твоя смена: оптимизировать транспортную систему
+            Москвы. На карте — данные, код и технологии. Собирай их,
+            чтобы система ускорялась.
+          </p>
+        </article>
+
+        <article class="onb__slide" data-onb="1">
+          <div class="onb__art onb__art--cubes">
+            <div class="cube-demo cube-demo--code">&lt;/&gt;</div>
+            <div class="cube-demo cube-demo--data">[ ]</div>
+            <div class="cube-demo cube-demo--tech">{ }</div>
+          </div>
+          <h2 class="onb__title">Три категории</h2>
+          <p class="onb__text">
+            <span class="hl hl--code">Код</span> ускоряет транспорт,
+            <span class="hl hl--data">данные</span> питают аналитику,
+            <span class="hl hl--tech">технологии</span> апгрейдят систему.
+            Собирай нужное количество каждой — и переходишь на следующий уровень.
+          </p>
+        </article>
+
+        <article class="onb__slide" data-onb="2">
+          <div class="onb__art onb__art--mystery">
+            <div class="cube-demo cube-demo--mystery">?</div>
+            <div class="mystery-tags">
+              <span class="tag tag--good">+ бонус</span>
+              <span class="tag tag--bad">− подстава</span>
+              <span class="tag tag--info">факт</span>
+            </div>
+          </div>
+          <h2 class="onb__title">Знак вопроса — лотерея</h2>
+          <p class="onb__text">
+            Кубик <span class="hl hl--mystery">?</span> может дать бонус
+            (неуязвимость, жизнь), подставить (инверсия управления,
+            смена направления) или рассказать инсайт о МТ.
+          </p>
+        </article>
+      </div>
+
+      <div class="onb__controls">
+        <div class="onb__dots">
+          <span class="dot-step is-active" data-dot="0"></span>
+          <span class="dot-step" data-dot="1"></span>
+          <span class="dot-step" data-dot="2"></span>
+        </div>
+        <button class="cta cta--primary" id="onb-next">
+          <span class="cta__label">Дальше</span>
+          <span class="cta__arrow" aria-hidden="true">→</span>
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============================================================
+       SCREEN 3 — TRANSPORT SELECT
+       ============================================================ -->
+  <section class="screen screen--transport" data-screen="transport">
+    <div class="transport">
+      <div class="transport__head">
+        <span class="screen-tag">// step 02 — выбор транспорта</span>
+        <h2 class="screen-title">Выбери, что прокачиваешь</h2>
+        <p class="screen-lede">Каждый транспорт даёт свой фон и характер уровня. Выбор сохраняется до конца сессии.</p>
+      </div>
+
+      <div class="transport__list">
+        <button class="t-card" data-transport="metro" data-action="select-transport">
+          <div class="t-card__art t-card__art--metro">
+            <svg viewBox="0 0 120 80" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+              <rect x="6" y="22" width="108" height="40" rx="14" fill="#FF2D55"/>
+              <rect x="14" y="30" width="22" height="18" rx="4" fill="#0F1430" opacity=".55"/>
+              <rect x="42" y="30" width="22" height="18" rx="4" fill="#0F1430" opacity=".55"/>
+              <rect x="70" y="30" width="22" height="18" rx="4" fill="#0F1430" opacity=".55"/>
+              <circle cx="22" cy="64" r="5" fill="#0F1430"/>
+              <circle cx="98" cy="64" r="5" fill="#0F1430"/>
+              <rect x="98" y="26" width="14" height="6" rx="2" fill="#FFD60A"/>
+            </svg>
+          </div>
+          <div class="t-card__meta">
+            <span class="t-card__tag">underground</span>
+            <h3 class="t-card__title">Метро</h3>
+            <p class="t-card__text">Тоннели, неон, скорость. Хардкорный фон для тех, кто любит контраст.</p>
+          </div>
+        </button>
+
+        <button class="t-card" data-transport="tram" data-action="select-transport">
+          <div class="t-card__art t-card__art--tram">
+            <svg viewBox="0 0 120 80" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+              <path d="M6 18 L60 14 L114 18" stroke="#0F1430" stroke-width="1.5" fill="none" opacity=".4"/>
+              <rect x="10" y="24" width="100" height="40" rx="10" fill="#FF2D55"/>
+              <path d="M58 24 L62 18 L66 24" stroke="#FF2D55" stroke-width="3" fill="none"/>
+              <rect x="18" y="32" width="20" height="16" rx="3" fill="#0F1430" opacity=".55"/>
+              <rect x="44" y="32" width="20" height="16" rx="3" fill="#0F1430" opacity=".55"/>
+              <rect x="70" y="32" width="20" height="16" rx="3" fill="#0F1430" opacity=".55"/>
+              <circle cx="26" cy="68" r="4" fill="#0F1430"/>
+              <circle cx="94" cy="68" r="4" fill="#0F1430"/>
+            </svg>
+          </div>
+          <div class="t-card__meta">
+            <span class="t-card__tag">streetline</span>
+            <h3 class="t-card__title">Трамвай</h3>
+            <p class="t-card__text">Городские улицы и провода над головой. Уютный балансный режим.</p>
+          </div>
+        </button>
+
+        <button class="t-card" data-transport="ebus" data-action="select-transport">
+          <div class="t-card__art t-card__art--ebus">
+            <svg viewBox="0 0 120 80" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+              <rect x="6" y="20" width="108" height="42" rx="16" fill="#FF2D55"/>
+              <path d="M6 30 Q6 22 14 22 L20 22 L30 30 L6 30Z" fill="#FFFFFF" opacity=".25"/>
+              <rect x="14" y="30" width="18" height="14" rx="2" fill="#0F1430" opacity=".55"/>
+              <rect x="38" y="30" width="40" height="14" rx="2" fill="#0F1430" opacity=".55"/>
+              <rect x="84" y="30" width="22" height="14" rx="2" fill="#0F1430" opacity=".55"/>
+              <circle cx="24" cy="64" r="5" fill="#0F1430"/>
+              <circle cx="96" cy="64" r="5" fill="#0F1430"/>
+              <rect x="100" y="50" width="6" height="3" fill="#30D158"/>
+              <rect x="100" y="55" width="6" height="3" fill="#30D158"/>
+            </svg>
+          </div>
+          <div class="t-card__meta">
+            <span class="t-card__tag">electric</span>
+            <h3 class="t-card__title">Электробус</h3>
+            <p class="t-card__text">Зелёная магистраль, плавный разгон. Современный сетап на каждый день.</p>
+          </div>
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============================================================
+       SCREEN 4 — TASK BRIEFING (mini-onboarding into level)
+       ============================================================ -->
+  <section class="screen screen--briefing" data-screen="briefing">
+    <div class="briefing">
+      <div class="briefing__panel">
+        <header class="briefing__head">
+          <span class="screen-tag">// task brief · level <span id="brief-level">1</span></span>
+          <h2 class="screen-title">Задача смены</h2>
+        </header>
+
+        <div class="briefing__goals">
+          <div class="goal-row">
+            <div class="goal-row__icon goal-row__icon--code">&lt;/&gt;</div>
+            <div class="goal-row__meta">
+              <span class="goal-row__name">Код</span>
+              <span class="goal-row__count">собрать <strong id="brief-code">5</strong></span>
+            </div>
+          </div>
+          <div class="goal-row">
+            <div class="goal-row__icon goal-row__icon--data">[ ]</div>
+            <div class="goal-row__meta">
+              <span class="goal-row__name">Данные</span>
+              <span class="goal-row__count">собрать <strong id="brief-data">5</strong></span>
+            </div>
+          </div>
+          <div class="goal-row">
+            <div class="goal-row__icon goal-row__icon--tech">{ }</div>
+            <div class="goal-row__meta">
+              <span class="goal-row__name">Технологии</span>
+              <span class="goal-row__count">собрать <strong id="brief-tech">5</strong></span>
+            </div>
+          </div>
+        </div>
+
+        <div class="briefing__hint">
+          <span class="caret-blink">▍</span>
+          <p id="brief-hint">Открытое поле, без стен. Раскатывайся.</p>
+        </div>
+
+        <button class="cta cta--primary cta--full" data-action="start-level">
+          <span class="cta__label">Поехали</span>
+          <span class="cta__arrow" aria-hidden="true">→</span>
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============================================================
+       SCREEN 5 — GAME
+       ============================================================ -->
+  <section class="screen screen--game" data-screen="game">
+    <div class="game">
+      <header class="game__hud">
+        <div class="hud__left">
+          <span class="hud__tag">LVL</span>
+          <span class="hud__val" id="hud-level">1</span>
+        </div>
+        <div class="hud__center">
+          <span class="hud__counter hud__counter--code" title="Код">
+            <span class="hud__icon">&lt;/&gt;</span>
+            <span><span id="hud-code">0</span>/<span id="hud-code-max">5</span></span>
+          </span>
+          <span class="hud__counter hud__counter--data" title="Данные">
+            <span class="hud__icon">[ ]</span>
+            <span><span id="hud-data">0</span>/<span id="hud-data-max">5</span></span>
+          </span>
+          <span class="hud__counter hud__counter--tech" title="Технологии">
+            <span class="hud__icon">{ }</span>
+            <span><span id="hud-tech">0</span>/<span id="hud-tech-max">5</span></span>
+          </span>
+        </div>
+        <div class="hud__right">
+          <span class="hud__lives" id="hud-lives">♥♥♥</span>
+        </div>
+      </header>
+
+      <div class="game__stage">
+        <canvas id="game-canvas" width="480" height="640" aria-label="Игровое поле"></canvas>
+
+        <div class="game__effects" id="game-effects" aria-live="polite">
+          <span class="effect-chip effect-chip--invert" id="chip-invert" hidden>
+            <span class="effect-chip__label">INVERT</span>
+            <span class="effect-chip__time" id="chip-invert-time">0s</span>
+          </span>
+          <span class="effect-chip effect-chip--shield" id="chip-shield" hidden>
+            <span class="effect-chip__label">SHIELD</span>
+            <span class="effect-chip__time" id="chip-shield-time">0s</span>
+          </span>
+        </div>
+
+        <div class="game__start-hint" id="start-hint">
+          <span class="start-hint__caret caret-blink">▍</span>
+          <span class="start-hint__text">Нажми направление, чтобы начать</span>
+        </div>
+
+        <div class="game__toast" id="game-toast" aria-live="polite"></div>
+
+        <div class="game__overlay" id="game-overlay" hidden>
+          <div class="overlay-card">
+            <p class="overlay-card__text" id="overlay-text">Пауза</p>
+            <button class="cta cta--ghost" id="overlay-action">Продолжить</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="game__controls">
+        <button class="dpad__btn dpad__btn--up" data-dir="up" aria-label="вверх">▲</button>
+        <button class="dpad__btn dpad__btn--left" data-dir="left" aria-label="влево">◀</button>
+        <button class="dpad__btn dpad__btn--right" data-dir="right" aria-label="вправо">▶</button>
+        <button class="dpad__btn dpad__btn--down" data-dir="down" aria-label="вниз">▼</button>
+        <button class="dpad__pause" id="btn-pause" aria-label="пауза">II</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============================================================
+       SCREEN 6 — FACT (between levels)
+       ============================================================ -->
+  <section class="screen screen--fact" data-screen="fact">
+    <div class="fact">
+      <div class="fact__card">
+        <header class="fact__head">
+          <span class="fact__index">// fact <span id="fact-n">01</span></span>
+          <span class="fact__lvl">Уровень <span id="fact-prev">1</span> пройден</span>
+        </header>
+        <div class="fact__quote">
+          <span class="fact__quote-mark">“</span>
+          <p id="fact-body">Мы используем ML, чтобы предсказывать загрузку транспорта каждый день.</p>
+        </div>
+        <footer class="fact__foot">
+          <span class="fact__sign">— ИТ-команда МТ</span>
+          <button class="cta cta--primary" data-action="continue-to-next-level">
+            <span class="cta__label">Дальше</span>
+            <span class="cta__arrow" aria-hidden="true">→</span>
+          </button>
+        </footer>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============================================================
+       SCREEN 7 — VICTORY
+       ============================================================ -->
+  <section class="screen screen--end screen--victory" data-screen="victory">
+    <div class="end">
+      <div class="end__badge end__badge--win">
+        <span>// run complete</span>
+      </div>
+      <h2 class="end__title">Ты ускорил город кодом</h2>
+      <p class="end__lede">
+        Пять уровней позади. Город задышал быстрее. Это та самая работа,
+        которой каждый день занимается ИТ-команда Московского транспорта.
+      </p>
+
+      <div class="end__stats">
+        <div class="end-stat">
+          <span class="end-stat__num" id="win-collected">0</span>
+          <span class="end-stat__lbl">собрано всего</span>
+        </div>
+        <div class="end-stat">
+          <span class="end-stat__num" id="win-lives">3</span>
+          <span class="end-stat__lbl">осталось жизней</span>
+        </div>
+        <div class="end-stat">
+          <span class="end-stat__num">5/5</span>
+          <span class="end-stat__lbl">уровней</span>
+        </div>
+      </div>
+
+      <form class="contact-form" data-form>
+        <h3 class="contact-form__title">Оставь контакты — мы напишем</h3>
+        <p class="contact-form__lede">Открытые ИТ-вакансии, стажировки, митапы. Без спама.</p>
+        <label class="field">
+          <span class="field__label">Имя</span>
+          <input type="text" name="name" required placeholder="Как тебя зовут" />
+        </label>
+        <label class="field">
+          <span class="field__label">Email</span>
+          <input type="email" name="email" required placeholder="you@stack.dev" />
+        </label>
+        <label class="field">
+          <span class="field__label">Что тебе интересно</span>
+          <select name="role">
+            <option>Backend (Go / Python)</option>
+            <option>Frontend (React)</option>
+            <option>Data / ML</option>
+            <option>DevOps / SRE</option>
+            <option>Mobile</option>
+            <option>QA / Тестирование</option>
+            <option>Просто посмотреть</option>
+          </select>
+        </label>
+        <button class="cta cta--primary cta--full" type="submit">
+          <span class="cta__label">Отправить</span>
+          <span class="cta__arrow" aria-hidden="true">→</span>
+        </button>
+        <a class="end__career" href="#" data-action="open-careers">Перейти на карьерный портал →</a>
+      </form>
+
+      <button class="cta cta--ghost cta--full" data-action="reset">Сыграть ещё раз</button>
+    </div>
+  </section>
+
+  <!-- ============================================================
+       SCREEN 8 — DEFEAT
+       ============================================================ -->
+  <section class="screen screen--end screen--defeat" data-screen="defeat">
+    <div class="end">
+      <div class="end__badge end__badge--lose">
+        <span>// connection lost</span>
+      </div>
+      <h2 class="end__title">Смена прервана</h2>
+      <p class="end__lede">
+        В проде так бывает — главное вернуться и закрыть тикет.
+        Попробуй ещё раз, ты уже знаешь систему лучше.
+      </p>
+
+      <div class="end__stats">
+        <div class="end-stat">
+          <span class="end-stat__num" id="lose-collected">0</span>
+          <span class="end-stat__lbl">собрано всего</span>
+        </div>
+        <div class="end-stat">
+          <span class="end-stat__num"><span id="lose-level">1</span>/5</span>
+          <span class="end-stat__lbl">уровень</span>
+        </div>
+      </div>
+
+      <button class="cta cta--primary cta--full" data-action="reset">
+        <span class="cta__label">Начать заново</span>
+        <span class="cta__arrow" aria-hidden="true">↻</span>
+      </button>
+
+      <form class="contact-form contact-form--compact" data-form>
+        <h3 class="contact-form__title">А пока — оставь контакты</h3>
+        <p class="contact-form__lede">Расскажем про команду МТ и текущие вакансии.</p>
+        <label class="field">
+          <span class="field__label">Email</span>
+          <input type="email" name="email" placeholder="you@stack.dev" />
+        </label>
+        <button class="cta cta--ghost cta--full" type="submit">Отправить</button>
+        <a class="end__career" href="#" data-action="open-careers">Карьерный портал →</a>
+      </form>
+    </div>
+  </section>
+
+  <!-- Universal toast for form submissions -->
+  <div class="toast" id="global-toast" hidden></div>
+
+  <script src="game.js"></script>
+</body>
+</html>
