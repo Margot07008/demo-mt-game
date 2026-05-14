@@ -247,7 +247,10 @@ const state = {
   effects: {
     invertedUntil: 0,
     shieldedUntil: 0,
+    phantomUntil: 0,
+    magnetUntil: 0,
   },
+  magnetStepAt: 0, // timestamp последнего «шага» кубиков в режиме магнита
   onbIndex: 0,
 };
 
@@ -286,6 +289,10 @@ const chipInvert = $('#chip-invert');
 const chipInvertTime = $('#chip-invert-time');
 const chipShield = $('#chip-shield');
 const chipShieldTime = $('#chip-shield-time');
+const chipPhantom = $('#chip-phantom');
+const chipPhantomTime = $('#chip-phantom-time');
+const chipMagnet = $('#chip-magnet');
+const chipMagnetTime = $('#chip-magnet-time');
 const startHint = $('#start-hint');
 
 /* ------------------------------------------------------------ *
@@ -401,7 +408,10 @@ function startLevel() {
   state.walls = parseWalls(MAPS[state.level]);
   state.effects.invertedUntil = 0;
   state.effects.shieldedUntil = 0;
+  state.effects.phantomUntil = 0;
+  state.effects.magnetUntil = 0;
   state.pendingInversionMs = 0;
+  state.magnetStepAt = 0;
   state.paused = false;
   state.running = true;
   state.armed = false; // ждём первый ввод
@@ -443,9 +453,12 @@ function respawnSnake() {
   state.pendingDir = null;
   state.effects.invertedUntil = 0;
   state.effects.shieldedUntil = 0;
+  state.effects.phantomUntil = 0;
+  state.effects.magnetUntil = 0;
   state.pendingInversionMs = 0;
+  state.magnetStepAt = 0;
   state.armed = false;
-  gameStage.classList.remove('is-inverted', 'is-shielded');
+  gameStage.classList.remove('is-inverted', 'is-shielded', 'is-phantom');
   showStartHint(true);
 }
 
@@ -542,30 +555,77 @@ function updateEffects() {
     state.effects.shieldedUntil = 0;
     gameStage.classList.remove('is-shielded');
   }
+  if (state.effects.phantomUntil && now > state.effects.phantomUntil) {
+    state.effects.phantomUntil = 0;
+    gameStage.classList.remove('is-phantom');
+  }
+  if (state.effects.magnetUntil && now > state.effects.magnetUntil) {
+    state.effects.magnetUntil = 0;
+  }
+
+  // magnet: каждые ~260мс шагаем кубиками к голове
+  if (state.effects.magnetUntil > now && now - state.magnetStepAt > 260) {
+    state.magnetStepAt = now;
+    stepMagnetItems();
+  }
 }
 
 function updateEffectChips() {
   const now = performance.now();
-  const invMs = state.effects.invertedUntil - now;
-  const shMs  = state.effects.shieldedUntil - now;
-
-  if (invMs > 0) {
-    chipInvert.hidden = false;
-    chipInvertTime.textContent = Math.ceil(invMs / 1000) + 's';
-  } else {
-    chipInvert.hidden = true;
-  }
-  if (shMs > 0) {
-    chipShield.hidden = false;
-    chipShieldTime.textContent = Math.ceil(shMs / 1000) + 's';
-  } else {
-    chipShield.hidden = true;
-  }
+  const setChip = (chip, time, deadline) => {
+    const ms = deadline - now;
+    if (ms > 0) { chip.hidden = false; time.textContent = Math.ceil(ms / 1000) + 's'; }
+    else        { chip.hidden = true; }
+  };
+  setChip(chipInvert,  chipInvertTime,  state.effects.invertedUntil);
+  setChip(chipShield,  chipShieldTime,  state.effects.shieldedUntil);
+  setChip(chipPhantom, chipPhantomTime, state.effects.phantomUntil);
+  setChip(chipMagnet,  chipMagnetTime,  state.effects.magnetUntil);
 }
 
 function hideEffectChips() {
   chipInvert.hidden = true;
   chipShield.hidden = true;
+  chipPhantom.hidden = true;
+  chipMagnet.hidden = true;
+}
+
+/* --- magnet: шаг кубиков к голове --- */
+
+function stepMagnetItems() {
+  const head = state.snake[0];
+  if (!head) return;
+  const wrap = LEVELS[state.level].wrap;
+  state.items = state.items.map(item => {
+    if (item.type === 'mystery') return item; // mystery не магнитим
+    return tryStepItem(item, head, wrap);
+  });
+}
+
+function tryStepItem(item, head, wrap) {
+  // wrap-aware distance
+  const wrapDelta = (a, b, span) => {
+    if (!wrap) return b - a;
+    const direct = b - a;
+    const around = direct > 0 ? direct - span : direct + span;
+    return Math.abs(direct) <= Math.abs(around) ? direct : around;
+  };
+  const dx = wrapDelta(item.x, head.x, COLS);
+  const dy = wrapDelta(item.y, head.y, ROWS);
+
+  let stepX = 0, stepY = 0;
+  if (Math.abs(dx) >= Math.abs(dy) && dx !== 0) stepX = Math.sign(dx);
+  else if (dy !== 0)                            stepY = Math.sign(dy);
+
+  let nx = item.x + stepX;
+  let ny = item.y + stepY;
+  if (wrap) { nx = (nx + COLS) % COLS; ny = (ny + ROWS) % ROWS; }
+  // нельзя в стены, на змейку или на другие кубики
+  if (state.walls.has(`${nx},${ny}`)) return item;
+  if (state.snake.some(s => s.x === nx && s.y === ny)) return item;
+  if (state.items.some(it => it !== item && it.x === nx && it.y === ny)) return item;
+  if (!wrap && (nx < 0 || nx >= COLS || ny < 0 || ny >= ROWS)) return item;
+  return { ...item, x: nx, y: ny };
 }
 
 function showStartHint(show) {
@@ -598,9 +658,9 @@ function tick() {
   // collisions
   const outOfBounds = !wrap && (newHead.x < 0 || newHead.x >= COLS || newHead.y < 0 || newHead.y >= ROWS);
   const hitWall = state.walls.has(`${newHead.x},${newHead.y}`);
-  // self-collision: ignore the last segment (tail will move out this tick if no pickup);
-  // also ignore stacked duplicates immediately after respawn
-  const hitSelf = state.snake.some((s, i) =>
+  // phantom-режим пропускает self-collision
+  const phantomActive = performance.now() < state.effects.phantomUntil;
+  const hitSelf = !phantomActive && state.snake.some((s, i) =>
     i > 0 && i < state.snake.length - 1 &&
     s.x === newHead.x && s.y === newHead.y &&
     !(s.x === state.snake[0].x && s.y === state.snake[0].y && i === 1)
@@ -650,15 +710,27 @@ function handlePickup(item) {
 function fireMystery() {
   const roll = Math.random();
   if (roll < 0.33) {
-    // bonus — тост, игра продолжается
-    const bonus = Math.random() < 0.5 ? 'life' : 'shield';
-    if (bonus === 'life') {
+    // bonus — тост, игра продолжается. 4 равновероятных эффекта.
+    const bonus = Math.floor(Math.random() * 4);
+    if (bonus === 0) {
+      // +1 жизнь
       if (state.lives < 3) state.lives += 1;
-      showToast(MYSTERY_TOAST_GOOD[0], 'good');
-    } else {
+      showToast('// HOTFIX merged · +1 жизнь', 'good');
+    } else if (bonus === 1) {
+      // щит
       state.effects.shieldedUntil = performance.now() + 10000;
       gameStage.classList.add('is-shielded');
-      showToast(MYSTERY_TOAST_GOOD[1], 'good');
+      showToast('// shield deployed · 10 сек неуязвимости', 'good');
+    } else if (bonus === 2) {
+      // phantom — проход сквозь себя
+      state.effects.phantomUntil = performance.now() + 8000;
+      gameStage.classList.add('is-phantom');
+      showToast('// ghost mode · 8 сек проход сквозь себя', 'good');
+    } else {
+      // magnet — кубики тянутся к голове
+      state.effects.magnetUntil = performance.now() + 6000;
+      state.magnetStepAt = performance.now();
+      showToast('// magnet on · 6 сек кубики идут к тебе', 'good');
     }
     updateHud();
   } else if (roll < 0.66) {
@@ -1104,15 +1176,27 @@ function drawItem(item) {
 }
 
 function drawSnake(t) {
-  const shielded = performance.now() < state.effects.shieldedUntil;
+  const now = performance.now();
+  const shielded = now < state.effects.shieldedUntil;
+  const phantom  = now < state.effects.phantomUntil;
+  const magnet   = now < state.effects.magnetUntil;
   const codeC = state.collected.code;
   const dataC = state.collected.data;
   const techC = state.collected.tech;
 
-  const baseColor = shielded ? '#30D158' : t.snakeColor;
-  const glowColor = shielded ? '#30D158' : t.snakeColor;
-  // glow усиливается от собранного кода
+  // магнитные нити рисуем снизу — под змейкой
+  if (magnet) drawMagnetLines();
+
+  const baseColor = shielded ? '#30D158' : (phantom ? '#5AC8FA' : t.snakeColor);
+  const glowColor = shielded ? '#30D158' : (phantom ? '#5AC8FA' : t.snakeColor);
   const baseGlow  = 10 + codeC * 1.6;
+
+  // phantom: змейка полупрозрачная + дрожит по альфе
+  ctx.save();
+  if (phantom) {
+    const flick = 0.45 + Math.sin(now / 80) * 0.1;
+    ctx.globalAlpha = flick;
+  }
 
   // рисуем хвост → голова, чтобы голова была сверху
   for (let i = state.snake.length - 1; i >= 0; i--) {
@@ -1124,6 +1208,34 @@ function drawSnake(t) {
   // апгрейды поверх головы (детали техно/данных)
   const head = state.snake[0];
   if (head) drawHeadUpgrades(head, t, dataC, techC);
+  ctx.restore();
+}
+
+function drawMagnetLines() {
+  const head = state.snake[0];
+  if (!head) return;
+  const hcx = head.x * CELL + CELL / 2;
+  const hcy = head.y * CELL + CELL / 2;
+  ctx.save();
+  ctx.strokeStyle = 'rgba(191, 90, 242, 0.45)';
+  ctx.lineWidth = 1;
+  ctx.setLineDash([3, 4]);
+  ctx.shadowColor = '#BF5AF2';
+  ctx.shadowBlur = 6;
+  state.items.forEach(item => {
+    if (item.type === 'mystery') return;
+    const icx = item.x * CELL + CELL / 2;
+    const icy = item.y * CELL + CELL / 2;
+    // не рисуем нить если кубик далеко после wrap (визуальный разрыв)
+    const dx = Math.abs(icx - hcx), dy = Math.abs(icy - hcy);
+    if (dx > canvas.width / 2 || dy > canvas.height / 2) return;
+    ctx.beginPath();
+    ctx.moveTo(hcx, hcy);
+    ctx.lineTo(icx, icy);
+    ctx.stroke();
+  });
+  ctx.setLineDash([]);
+  ctx.restore();
 }
 
 function drawTransportSegment(seg, i, isHead, t, baseColor, glowColor, baseGlow, codeUpgrade) {

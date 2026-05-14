@@ -905,6 +905,16 @@ img, svg { display: block; max-width: 100%; }
   border-color: rgba(48, 209, 88, 0.4);
   background: rgba(48, 209, 88, 0.08);
 }
+.effect-chip--phantom {
+  color: #5AC8FA;
+  border-color: rgba(90, 200, 250, 0.4);
+  background: rgba(90, 200, 250, 0.1);
+}
+.effect-chip--magnet {
+  color: #BF5AF2;
+  border-color: rgba(191, 90, 242, 0.4);
+  background: rgba(191, 90, 242, 0.1);
+}
 .effect-chip__time {
   font-variant-numeric: tabular-nums;
   font-weight: 600;
