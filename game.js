@@ -348,7 +348,7 @@ document.addEventListener('click', (e) => {
       break;
     case 'reset':
       resetGame();
-      goto('landing');
+      goto('transport');
       break;
     case 'open-careers':
       e.preventDefault();
@@ -404,9 +404,8 @@ function resetGame() {
   state.collected = { code: 0, data: 0, tech: 0 };
   state.totalCollected = 0;
   state.factIndexUsed.clear();
-  state.transport = null;
-  state.onbIndex = 0;
-  setOnbIndex(0);
+  state.transport = null; // игрок выбирает заново
+  // онбординг не показываем второй раз — onbIndex не сбрасываем
 }
 
 /* --- DEV: быстрый переход на уровень --- */
@@ -436,13 +435,69 @@ function renderDevMenu() {
   if (localStorage.getItem('mt-dev-collapsed') === '1') {
     menu.classList.add('is-collapsed');
   }
-  const toggle = document.getElementById('dev-toggle');
-  if (toggle && !toggle.dataset.bound) {
-    toggle.dataset.bound = '1';
-    toggle.addEventListener('click', () => {
-      menu.classList.toggle('is-collapsed');
-      localStorage.setItem('mt-dev-collapsed', menu.classList.contains('is-collapsed') ? '1' : '0');
+  // восстановить позицию
+  const savedPos = localStorage.getItem('mt-dev-pos');
+  if (savedPos) {
+    try {
+      const { left, top } = JSON.parse(savedPos);
+      if (Number.isFinite(left) && Number.isFinite(top)) {
+        menu.style.left = left + 'px';
+        menu.style.top = top + 'px';
+        menu.style.right = 'auto';
+      }
+    } catch (_) {}
+  }
+
+  const handle = document.getElementById('dev-toggle');
+  if (handle && !handle.dataset.bound) {
+    handle.dataset.bound = '1';
+    let dragging = false, moved = false;
+    let startX = 0, startY = 0, origLeft = 0, origTop = 0;
+
+    handle.addEventListener('pointerdown', (e) => {
+      dragging = true;
+      moved = false;
+      startX = e.clientX;
+      startY = e.clientY;
+      const rect = menu.getBoundingClientRect();
+      origLeft = rect.left;
+      origTop = rect.top;
+      handle.setPointerCapture(e.pointerId);
     });
+
+    handle.addEventListener('pointermove', (e) => {
+      if (!dragging) return;
+      const dx = e.clientX - startX;
+      const dy = e.clientY - startY;
+      if (!moved && Math.abs(dx) + Math.abs(dy) > 4) moved = true;
+      if (!moved) return;
+      const rect = menu.getBoundingClientRect();
+      let nx = Math.max(0, Math.min(window.innerWidth - rect.width, origLeft + dx));
+      let ny = Math.max(0, Math.min(window.innerHeight - rect.height, origTop + dy));
+      menu.style.left = nx + 'px';
+      menu.style.top = ny + 'px';
+      menu.style.right = 'auto';
+    });
+
+    const finishDrag = (e) => {
+      if (!dragging) return;
+      dragging = false;
+      try { handle.releasePointerCapture(e.pointerId); } catch (_) {}
+      if (moved) {
+        // сохранить позицию
+        const rect = menu.getBoundingClientRect();
+        localStorage.setItem('mt-dev-pos', JSON.stringify({
+          left: Math.round(rect.left),
+          top: Math.round(rect.top),
+        }));
+      } else {
+        // короткий клик без перемещения — toggle сворачивание
+        menu.classList.toggle('is-collapsed');
+        localStorage.setItem('mt-dev-collapsed', menu.classList.contains('is-collapsed') ? '1' : '0');
+      }
+    };
+    handle.addEventListener('pointerup', finishDrag);
+    handle.addEventListener('pointercancel', finishDrag);
   }
 }
 
@@ -768,10 +823,13 @@ function tick() {
   if (playerEaten) handlePickup(playerEaten);
 
   // рост змейки: оба съели → +2 длины, один → +1, никто → -tail
-  if (playerEaten && twinEaten) {
+  // мистери не считается для роста — это бонусный кубик, не базовый
+  const playerGrows = playerEaten && playerEaten.type !== 'mystery';
+  const twinGrows = twinEaten && twinEaten.type !== 'mystery';
+  if (playerGrows && twinGrows) {
     // дублируем последний сегмент, чтобы прибавить ещё 1 длины
     state.snake.push({ ...state.snake[state.snake.length - 1] });
-  } else if (!playerEaten && !twinEaten) {
+  } else if (!playerGrows && !twinGrows) {
     state.snake.pop();
   }
 
@@ -894,7 +952,7 @@ function showPenaltyModal(title, text, applyEffect) {
  *  9. Items & spawn                                            *
  * ------------------------------------------------------------ */
 
-const RUSH_TTL_MS = 10000; // время жизни кубика на L4 (час пик)
+const RUSH_TTL_MS = 6000; // время жизни кубика на L2 (час пик) до телепорта в новую точку
 
 function ensureItems() {
   const lvl = LEVELS[state.level];
@@ -967,6 +1025,26 @@ function spawnItem(type, ttlMs) {
 
 function expireItems() {
   const now = performance.now();
+  const isRush = LEVELS[state.level].mode === 'rush-hour';
+
+  if (isRush) {
+    // В rush-hour истёкшие базовые кубики не исчезают, а перепрыгивают в новую
+    // случайную пустую клетку с новым TTL — кубики не дают игроку «отсидеться».
+    const survivors = [];
+    for (const it of state.items) {
+      if (!it.expireAt || it.expireAt > now) { survivors.push(it); continue; }
+      if (it.type === 'mystery') { /* mystery — обычное удаление */ continue; }
+      const cell = findEmptyCell();
+      if (!cell) continue; // если места нет — кубик исчезает
+      it.x = cell.x;
+      it.y = cell.y;
+      it.expireAt = now + RUSH_TTL_MS;
+      survivors.push(it);
+    }
+    state.items = survivors;
+    return;
+  }
+
   state.items = state.items.filter(it => !it.expireAt || it.expireAt > now);
 }
 
@@ -1175,14 +1253,14 @@ function drawNightScene(t) {
   ctx.save();
   buildLightPath(head, t);
   ctx.clip();
-  drawLightWash(head, t);   // яркий тёплый wash в зоне фары
+  drawLightWash(head);      // яркий жёлтый wash в зоне фары
   drawWallsLayer();
   drawItemsLayer();
   drawSnake(t);
   ctx.restore();
 
-  // 4. кромка света — мягкий цветной кант + большой glow
-  drawLightHaloEdge(head, t);
+  // 4. кромка света — чёткий жёлтый кант
+  drawLightHaloEdge(head);
 }
 
 function drawFieldSilhouettes(t) {
@@ -1244,35 +1322,31 @@ function buildLightPath(head) {
   ctx.arc(g.cx, g.cy, g.haloR, 0, Math.PI * 2);
 }
 
-function drawLightWash(head, t) {
+// Свет фары на L3 — всегда жёлтый и круглый, независимо от типа транспорта.
+const NIGHT_LIGHT_COLOR = '#FFD60A';
+
+function drawLightWash(head) {
   const g = getLightGeometry(head);
-  // яркий тёплый wash в цвет фары, плавно переходящий в темноту
-  const hex = t.headDetail;
+  // Чёткий круглый «фонарь»: насыщенный жёлтый центр, быстро падающий
+  // в темноту к периметру (раньше gradient был слишком размытый и казался овалом).
   const grad = ctx.createRadialGradient(g.cx, g.cy, 0, g.cx, g.cy, g.haloR);
-  grad.addColorStop(0,    hexToRgba(hex, 0.55));
-  grad.addColorStop(0.45, hexToRgba(hex, 0.22));
-  grad.addColorStop(0.85, hexToRgba(hex, 0.05));
-  grad.addColorStop(1,    hexToRgba(hex, 0));
+  grad.addColorStop(0,    hexToRgba(NIGHT_LIGHT_COLOR, 0.70));
+  grad.addColorStop(0.55, hexToRgba(NIGHT_LIGHT_COLOR, 0.35));
+  grad.addColorStop(0.90, hexToRgba(NIGHT_LIGHT_COLOR, 0.10));
+  grad.addColorStop(1,    hexToRgba(NIGHT_LIGHT_COLOR, 0));
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, canvas.width, canvas.height);
 }
 
-function drawLightHaloEdge(head, t) {
+function drawLightHaloEdge(head) {
   const g = getLightGeometry(head);
   ctx.save();
-  ctx.strokeStyle = hexToRgba(t.headDetail, 0.55);
+  ctx.strokeStyle = hexToRgba(NIGHT_LIGHT_COLOR, 0.7);
   ctx.lineWidth = 2;
-  ctx.shadowColor = t.headDetail;
-  ctx.shadowBlur = 28;
+  ctx.shadowColor = NIGHT_LIGHT_COLOR;
+  ctx.shadowBlur = 16; // меньше blur → чётче «круг», меньше эффекта «размытой кляксы»
   ctx.beginPath();
   ctx.arc(g.cx, g.cy, g.haloR, 0, Math.PI * 2);
-  ctx.stroke();
-  // вторая, шире — для дополнительного свечения
-  ctx.strokeStyle = hexToRgba(t.headDetail, 0.18);
-  ctx.lineWidth = 1;
-  ctx.shadowBlur = 14;
-  ctx.beginPath();
-  ctx.arc(g.cx, g.cy, g.haloR + 6, 0, Math.PI * 2);
   ctx.stroke();
   ctx.restore();
 }

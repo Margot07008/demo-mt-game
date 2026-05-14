@@ -148,17 +148,21 @@ img, svg { display: block; max-width: 100%; }
 }
 .field input, .field select {
   appearance: none;
-  background: var(--mt-paper-2);
-  border: 1.5px solid transparent;
+  background: var(--mt-paper);
+  border: 1.5px solid var(--mt-divider);
   border-radius: var(--r-md);
   padding: 14px 16px;
   font-size: 15px;
   outline: none;
-  transition: border-color .15s ease, background .15s ease;
+  transition: border-color .15s ease, background .15s ease, box-shadow .15s ease;
+}
+.field input:hover, .field select:hover {
+  border-color: var(--mt-ink-40);
 }
 .field input:focus, .field select:focus {
   border-color: var(--mt-red);
   background: var(--mt-paper);
+  box-shadow: 0 0 0 3px rgba(255, 45, 85, 0.12);
 }
 
 .screen-tag {
@@ -1432,9 +1436,12 @@ img, svg { display: block; max-width: 100%; }
   padding: 0;
   font-family: var(--f-mono);
   font-size: 11px;
-  cursor: pointer;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
   -webkit-tap-highlight-color: transparent;
 }
+.dev-menu__label:active { cursor: grabbing; }
 .dev-menu__label:hover { color: #fff; }
 .dev-menu__caret {
   display: inline-block;
