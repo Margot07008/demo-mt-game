@@ -41,25 +41,25 @@ const MAPS = [
     "...............",
     "...............",
   ],
-  // Level 2 — perimeter + центральные блоки
+  // Level 2 — rush hour: периметр + волны кубиков с TTL
   [
     "###############",
     "#.............#",
     "#.............#",
-    "#...###.......#",
-    "#...###.......#",
     "#.............#",
     "#.............#",
-    "#.......###...#",
-    "#.......###...#",
     "#.............#",
     "#.............#",
-    "#...###.......#",
-    "#...###.......#",
     "#.............#",
     "#.............#",
-    "#.......###...#",
-    "#.......###...#",
+    "#.............#",
+    "#.............#",
+    "#.............#",
+    "#.............#",
+    "#.............#",
+    "#.............#",
+    "#.............#",
+    "#.............#",
     "#.............#",
     "#.............#",
     "#.............#",
@@ -89,26 +89,26 @@ const MAPS = [
     "...............",
     "...............",
   ],
-  // Level 4 — pillar grid
+  // Level 4 — perimeter + центральные блоки (бывший L2)
   [
     "###############",
     "#.............#",
-    "#..##......##.#",
-    "#..##......##.#",
+    "#.............#",
+    "#...###.......#",
+    "#...###.......#",
     "#.............#",
     "#.............#",
-    "#......##.....#",
-    "#......##.....#",
-    "#......##.....#",
-    "#......##.....#",
+    "#.......###...#",
+    "#.......###...#",
     "#.............#",
     "#.............#",
+    "#...###.......#",
+    "#...###.......#",
     "#.............#",
-    "#.##.......##.#",
-    "#.##.......##.#",
     "#.............#",
-    "#..##......##.#",
-    "#..##......##.#",
+    "#.......###...#",
+    "#.......###...#",
+    "#.............#",
     "#.............#",
     "#.............#",
     "###############",
@@ -147,9 +147,9 @@ const SPEEDUP_PER_PICKUP = 2;     // ms, на сколько уменьшает�
 // Конфиг каждого уровня: цели + флаг wrap-around + режим + подсказка
 const LEVELS = [
   { goals: { code: 5, data: 5, tech: 5 }, wrap: true,  mode: 'open',       hint: "Открытое поле, края телепортируют на другую сторону. Раскатывайся." },
-  { goals: { code: 6, data: 6, tech: 6 }, wrap: false, mode: 'perimeter',  hint: "Стены по периметру и блоки в середине. Прокладывай маршрут заранее." },
+  { goals: { code: 6, data: 6, tech: 6 }, wrap: false, mode: 'rush-hour',  hint: "Час пик в кольце. Стены по периметру; кубики приходят волнами и быстро уходят — успевай хватать." },
   { goals: { code: 7, data: 7, tech: 7 }, wrap: true,  mode: 'night-cone', hint: "Ночь. Стен нет, есть только свет фары. Каждая собранная технология делает луч шире." },
-  { goals: { code: 8, data: 8, tech: 8 }, wrap: false, mode: 'pillars',    hint: "Колонны по всей карте. Проходы узкие, ошибки дороже." },
+  { goals: { code: 8, data: 8, tech: 8 }, wrap: false, mode: 'perimeter',  hint: "Стены по периметру и блоки в середине. Прокладывай маршрут заранее." },
   { goals: { code: 9, data: 9, tech: 9 }, wrap: false, mode: 'corridors',  hint: "Финальный челлендж: коридоры. Без права на промах." },
 ];
 
@@ -538,6 +538,10 @@ function loop(t) {
     // в этом случае не перерисовываем сцену уже под новый уровень
     if (state.running) {
       updateEffects();
+      // удаляем истёкшие кубики (актуально для rush-hour)
+      expireItems();
+      // если поле очистилось — спавним новую волну
+      if (LEVELS[state.level].mode === 'rush-hour') ensureItems();
       updateEffectChips();
       draw();
     }
@@ -803,25 +807,52 @@ function showPenaltyModal(title, text, applyEffect) {
  *  9. Items & spawn                                            *
  * ------------------------------------------------------------ */
 
+const RUSH_TTL_MS = 10000; // время жизни кубика на L4 (час пик)
+
 function ensureItems() {
   const lvl = LEVELS[state.level];
-  const needed = [];
-  if (state.collected.code < lvl.goals.code && !state.items.some(i => i.type === 'code')) needed.push('code');
-  if (state.collected.data < lvl.goals.data && !state.items.some(i => i.type === 'data')) needed.push('data');
-  if (state.collected.tech < lvl.goals.tech && !state.items.some(i => i.type === 'tech')) needed.push('tech');
-  needed.forEach(t => spawnItem(t));
 
-  // mystery: 25% chance to spawn if not present
+  if (lvl.mode === 'rush-hour') {
+    ensureItemsRushHour(lvl);
+  } else {
+    // классический режим — на поле всегда по одному кубику каждой нужной категории
+    const needed = [];
+    if (state.collected.code < lvl.goals.code && !state.items.some(i => i.type === 'code')) needed.push('code');
+    if (state.collected.data < lvl.goals.data && !state.items.some(i => i.type === 'data')) needed.push('data');
+    if (state.collected.tech < lvl.goals.tech && !state.items.some(i => i.type === 'tech')) needed.push('tech');
+    needed.forEach(t => spawnItem(t));
+  }
+
+  // mystery: маленький шанс спавна, если ещё нет на поле
   const hasMystery = state.items.some(i => i.type === 'mystery');
   if (!hasMystery && Math.random() < 0.06) {
     spawnItem('mystery');
   }
 }
 
-function spawnItem(type) {
+// rush-hour: спавним пачкой одновременно (по одному каждой ещё-не-добранной категории) с TTL
+function ensureItemsRushHour(lvl) {
+  const baseOnField = state.items.some(i => i.type !== 'mystery');
+  if (baseOnField) return; // ждём, пока текущая волна не уйдёт (соберётся или истечёт)
+
+  const wave = [];
+  if (state.collected.code < lvl.goals.code) wave.push('code');
+  if (state.collected.data < lvl.goals.data) wave.push('data');
+  if (state.collected.tech < lvl.goals.tech) wave.push('tech');
+  wave.forEach(type => spawnItem(type, RUSH_TTL_MS));
+}
+
+function spawnItem(type, ttlMs) {
   const cell = findEmptyCell();
   if (!cell) return;
-  state.items.push({ x: cell.x, y: cell.y, type });
+  const item = { x: cell.x, y: cell.y, type };
+  if (ttlMs) item.expireAt = performance.now() + ttlMs;
+  state.items.push(item);
+}
+
+function expireItems() {
+  const now = performance.now();
+  state.items = state.items.filter(it => !it.expireAt || it.expireAt > now);
 }
 
 function findEmptyCell() {
@@ -1150,18 +1181,34 @@ function drawItem(item) {
     case 'tech':    color = '#FF9F0A'; glyph = '{ }'; break;
     case 'mystery': color = '#FFD60A'; glyph = '?'; break;
   }
+
+  // TTL-логика: мигание в последние 3 сек + прогрессбар снизу
+  let itemAlpha = 1;
+  let timeLeft = Infinity;
+  if (item.expireAt) {
+    timeLeft = item.expireAt - performance.now();
+    if (timeLeft < 3000) {
+      // частота мигания растёт по мере приближения к концу
+      const freq = timeLeft < 1000 ? 110 : (timeLeft < 2000 ? 170 : 240);
+      const blink = Math.floor(performance.now() / freq) % 2;
+      itemAlpha = blink ? 1 : 0.35;
+    }
+  }
+
+  ctx.save();
+  ctx.globalAlpha = itemAlpha;
+
   // pulsing glow
   const pulse = (Math.sin(performance.now() / 250) + 1) / 2;
-  ctx.save();
   ctx.shadowColor = color;
   ctx.shadowBlur = 8 + pulse * 8;
   // body
   ctx.fillStyle = color;
   roundRect(ctx, px + pad, py + pad, CELL - pad * 2, CELL - pad * 2, 6);
   ctx.fill();
-  ctx.restore();
 
   // inner dark slot
+  ctx.shadowBlur = 0;
   ctx.fillStyle = 'rgba(0, 0, 0, 0.35)';
   const innerPad = pad + 4;
   roundRect(ctx, px + innerPad, py + innerPad, CELL - innerPad * 2, CELL - innerPad * 2, 4);
@@ -1173,6 +1220,18 @@ function drawItem(item) {
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.fillText(glyph, px + CELL / 2, py + CELL / 2 + 1);
+
+  // progress bar TTL (внизу клетки)
+  if (item.expireAt && timeLeft > 0) {
+    const totalTtl = RUSH_TTL_MS;
+    const ratio = Math.max(0, Math.min(1, timeLeft / totalTtl));
+    const barW = (CELL - pad * 2) * ratio;
+    ctx.globalAlpha = itemAlpha * 0.9;
+    ctx.fillStyle = timeLeft < 3000 ? '#FF453A' : color;
+    ctx.fillRect(px + pad, py + CELL - pad - 2, barW, 2);
+  }
+
+  ctx.restore();
 }
 
 function drawSnake(t) {
