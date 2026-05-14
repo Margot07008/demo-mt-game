@@ -113,7 +113,31 @@ const MAPS = [
     "#.............#",
     "###############",
   ],
-  // Level 5 — corridors
+  // Level 5 — portals: периметр + центральная перегородка с двумя проходами
+  [
+    "###############",
+    "#.............#",
+    "#.............#",
+    "#.............#",
+    "#.............#",
+    "#.............#",
+    "#.............#",
+    "#.............#",
+    "#.............#",
+    "#.............#",
+    "###...###...###",
+    "#.............#",
+    "#.............#",
+    "#.............#",
+    "#.............#",
+    "#.............#",
+    "#.............#",
+    "#.............#",
+    "#.............#",
+    "#.............#",
+    "###############",
+  ],
+  // Level 6 — corridors (бывший L5)
   [
     "###############",
     "#.............#",
@@ -146,11 +170,12 @@ const SPEEDUP_PER_PICKUP = 2;     // ms, на сколько уменьшает�
 
 // Конфиг каждого уровня: цели + флаг wrap-around + режим + подсказка
 const LEVELS = [
-  { goals: { code: 5, data: 5, tech: 5 }, wrap: true,  mode: 'open',       hint: "Открытое поле, края телепортируют на другую сторону. Раскатывайся." },
-  { goals: { code: 6, data: 6, tech: 6 }, wrap: false, mode: 'rush-hour',  hint: "Час пик в кольце. Стены по периметру; кубики приходят волнами и быстро уходят — успевай хватать." },
-  { goals: { code: 7, data: 7, tech: 7 }, wrap: true,  mode: 'night-cone', hint: "Ночь. Стен нет, есть только свет фары. Каждая собранная технология делает луч шире." },
-  { goals: { code: 8, data: 8, tech: 8 }, wrap: false, mode: 'perimeter',  hint: "Стены по периметру и блоки в середине. Прокладывай маршрут заранее." },
-  { goals: { code: 9, data: 9, tech: 9 }, wrap: false, mode: 'corridors',  hint: "Финальный челлендж: коридоры. Без права на промах." },
+  { goals: { code: 5,  data: 5,  tech: 5  }, wrap: true,  mode: 'open',       hint: "Открытое поле, края телепортируют на другую сторону. Раскатывайся." },
+  { goals: { code: 6,  data: 6,  tech: 6  }, wrap: false, mode: 'rush-hour',  hint: "Час пик в кольце. Стены по периметру; кубики приходят волнами и быстро уходят — успевай хватать." },
+  { goals: { code: 7,  data: 7,  tech: 7  }, wrap: true,  mode: 'night-cone', hint: "Ночь. Стен нет, есть только свет фары. Каждая собранная технология делает луч шире." },
+  { goals: { code: 8,  data: 8,  tech: 8  }, wrap: false, mode: 'perimeter',  hint: "Стены по периметру и блоки в середине. Прокладывай маршрут заранее." },
+  { goals: { code: 9,  data: 9,  tech: 9  }, wrap: false, mode: 'portals',    hint: "Service mesh: две пары порталов в случайных местах. Заходишь в один — выходишь из парного." },
+  { goals: { code: 10, data: 10, tech: 10 }, wrap: false, mode: 'corridors',  hint: "Финальный челлендж: коридоры. Без права на промах." },
 ];
 
 function currentTickInterval() {
@@ -228,7 +253,7 @@ const START_LIVES = 3;
 const state = {
   screen: 'landing',
   transport: null,
-  level: 0, // 0..4 (1..5 UI)
+  level: 0, // 0..5 (1..6 UI)
   lives: START_LIVES,
   collected: { code: 0, data: 0, tech: 0 },
   totalCollected: 0,
@@ -239,6 +264,7 @@ const state = {
   pendingDir: null,
   items: [], // {x, y, type: code/data/tech/mystery}
   walls: new Set(), // "x,y"
+  portals: [], // [{ ax, ay, bx, by, color }]
   lastTick: 0,
   paused: false,
   running: false,
@@ -406,6 +432,7 @@ function startLevel() {
   state.pendingDir = null;
   state.items = [];
   state.walls = parseWalls(MAPS[state.level]);
+  state.portals = LEVELS[state.level].mode === 'portals' ? placePortals() : [];
   state.effects.invertedUntil = 0;
   state.effects.shieldedUntil = 0;
   state.effects.phantomUntil = 0;
@@ -677,8 +704,14 @@ function tick() {
 
   state.snake.unshift(newHead);
 
+  // телепорт: если голова встала на портал, перебрасываем её на парную точку
+  const tp = teleportThroughPortal(newHead);
+  if (tp) {
+    state.snake[0] = { x: tp.x, y: tp.y };
+  }
+
   // check pickup
-  const itemIdx = state.items.findIndex(it => it.x === newHead.x && it.y === newHead.y);
+  const itemIdx = state.items.findIndex(it => it.x === state.snake[0].x && it.y === state.snake[0].y);
   if (itemIdx >= 0) {
     const item = state.items[itemIdx];
     state.items.splice(itemIdx, 1);
@@ -863,7 +896,62 @@ function findEmptyCell() {
     if (state.walls.has(`${x},${y}`)) continue;
     if (state.snake.some(s => s.x === x && s.y === y)) continue;
     if (state.items.some(it => it.x === x && it.y === y)) continue;
+    if (cellHasPortal(x, y)) continue;
     return { x, y };
+  }
+  return null;
+}
+
+function cellHasPortal(x, y) {
+  return state.portals.some(p =>
+    (p.ax === x && p.ay === y) || (p.bx === x && p.by === y)
+  );
+}
+
+/* --- portals: размещение, телепортация, рендер --- */
+
+function placePortals() {
+  const PALETTE = [
+    { name: 'cyan',    color: '#00F0FF' },
+    { name: 'magenta', color: '#BF5AF2' },
+  ];
+  const portals = [];
+  for (const c of PALETTE) {
+    let a = null, b = null;
+    for (let attempt = 0; attempt < 200; attempt++) {
+      const c1 = pickPortalCell(portals, []);
+      const c2 = pickPortalCell(portals, [c1]);
+      if (!c1 || !c2) break;
+      const dist = Math.abs(c1.x - c2.x) + Math.abs(c1.y - c2.y);
+      if (dist < 7) continue; // минимальная полезная дистанция
+      a = c1; b = c2;
+      break;
+    }
+    if (a && b) portals.push({ ax: a.x, ay: a.y, bx: b.x, by: b.y, color: c.color });
+  }
+  return portals;
+}
+
+function pickPortalCell(existing, excluded) {
+  for (let i = 0; i < 200; i++) {
+    const x = Math.floor(Math.random() * COLS);
+    const y = Math.floor(Math.random() * ROWS);
+    if (state.walls.has(`${x},${y}`)) continue;
+    // не на стартовых сегментах змейки и не рядом с ними
+    if (state.snake.some(s => Math.abs(s.x - x) + Math.abs(s.y - y) < 3)) continue;
+    // не на уже размещённых порталах
+    if (existing.some(p =>
+      (p.ax === x && p.ay === y) || (p.bx === x && p.by === y))) continue;
+    if (excluded.some(c => c && c.x === x && c.y === y)) continue;
+    return { x, y };
+  }
+  return null;
+}
+
+function teleportThroughPortal(head) {
+  for (const p of state.portals) {
+    if (p.ax === head.x && p.ay === head.y) return { x: p.bx, y: p.by };
+    if (p.bx === head.x && p.by === head.y) return { x: p.ax, y: p.ay };
   }
   return null;
 }
@@ -884,9 +972,64 @@ function draw() {
     drawNightScene(t);
   } else {
     drawWallsLayer();
+    drawPortalsLayer();
     drawItemsLayer();
     drawSnake(t);
   }
+}
+
+function drawPortalsLayer() {
+  if (!state.portals.length) return;
+  const tm = performance.now();
+  state.portals.forEach(p => {
+    drawPortal(p.ax, p.ay, p.color, tm, 0);
+    drawPortal(p.bx, p.by, p.color, tm, 0.5);
+  });
+}
+
+function drawPortal(x, y, color, tm, phase) {
+  const cx = x * CELL + CELL / 2;
+  const cy = y * CELL + CELL / 2;
+  const pulse = (Math.sin(tm / 280 + phase * Math.PI) + 1) / 2; // 0..1
+  const rot = (tm / 700 + phase * Math.PI) % (Math.PI * 2);
+
+  ctx.save();
+  ctx.translate(cx, cy);
+
+  // мягкое внешнее свечение
+  const outerR = CELL * 0.55;
+  const gr = ctx.createRadialGradient(0, 0, 0, 0, 0, outerR);
+  gr.addColorStop(0, hexToRgba(color, 0.45 + pulse * 0.2));
+  gr.addColorStop(0.6, hexToRgba(color, 0.18));
+  gr.addColorStop(1, hexToRgba(color, 0));
+  ctx.fillStyle = gr;
+  ctx.beginPath();
+  ctx.arc(0, 0, outerR, 0, Math.PI * 2);
+  ctx.fill();
+
+  // обводка-кольцо
+  ctx.shadowColor = color;
+  ctx.shadowBlur = 14;
+  ctx.strokeStyle = hexToRgba(color, 0.85);
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.arc(0, 0, CELL * 0.36, 0, Math.PI * 2);
+  ctx.stroke();
+
+  // внутренняя «звёздочка» (4 короткие черты по кругу, вращаются)
+  ctx.rotate(rot);
+  ctx.strokeStyle = hexToRgba(color, 0.7);
+  ctx.lineWidth = 1.5;
+  for (let i = 0; i < 4; i++) {
+    const a = (i / 4) * Math.PI * 2;
+    const r1 = CELL * 0.12;
+    const r2 = CELL * 0.22;
+    ctx.beginPath();
+    ctx.moveTo(Math.cos(a) * r1, Math.sin(a) * r1);
+    ctx.lineTo(Math.cos(a) * r2, Math.sin(a) * r2);
+    ctx.stroke();
+  }
+  ctx.restore();
 }
 
 function drawGridLines() {
