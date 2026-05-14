@@ -65,29 +65,29 @@ const MAPS = [
     "#.............#",
     "###############",
   ],
-  // Level 3 — central blocks
+  // Level 3 — night cone: ни стен, ни границ, только тьма и фара. Края — wrap.
   [
-    "###############",
-    "#.............#",
-    "#.............#",
-    "#.............#",
-    "#....###......#",
-    "#....###......#",
-    "#.............#",
-    "#.............#",
-    "#......###....#",
-    "#......###....#",
-    "#.............#",
-    "#....###......#",
-    "#....###......#",
-    "#.............#",
-    "#.............#",
-    "#......###....#",
-    "#......###....#",
-    "#.............#",
-    "#.............#",
-    "#.............#",
-    "###############",
+    "...............",
+    "...............",
+    "...............",
+    "...............",
+    "...............",
+    "...............",
+    "...............",
+    "...............",
+    "...............",
+    "...............",
+    "...............",
+    "...............",
+    "...............",
+    "...............",
+    "...............",
+    "...............",
+    "...............",
+    "...............",
+    "...............",
+    "...............",
+    "...............",
   ],
   // Level 4 — pillar grid
   [
@@ -144,13 +144,13 @@ const BASE_TICK = 180;            // самый медленный темп (с�
 const MIN_TICK = 130;             // потолок ускорения (мягче, чтобы игра оставалась читаемой)
 const SPEEDUP_PER_PICKUP = 2;     // ms, на сколько уменьшается интервал тика за каждый собранный базовый кубик
 
-// Конфиг каждого уровня: цели по категориям + флаг wrap-around + подсказка
+// Конфиг каждого уровня: цели + флаг wrap-around + режим + подсказка
 const LEVELS = [
-  { goals: { code: 5, data: 5, tech: 5 }, wrap: true,  hint: "Открытое поле, края телепортируют на другую сторону. Раскатывайся." },
-  { goals: { code: 6, data: 6, tech: 6 }, wrap: false, hint: "Стены по периметру. Держи дистанцию у границ." },
-  { goals: { code: 7, data: 7, tech: 7 }, wrap: false, hint: "В центре препятствия. Планируй маршрут заранее." },
-  { goals: { code: 8, data: 8, tech: 8 }, wrap: false, hint: "Колонны по всей карте. Проходы узкие, ошибки дороже." },
-  { goals: { code: 9, data: 9, tech: 9 }, wrap: false, hint: "Финальный челлендж: коридоры. Без права на промах." },
+  { goals: { code: 5, data: 5, tech: 5 }, wrap: true,  mode: 'open',       hint: "Открытое поле, края телепортируют на другую сторону. Раскатывайся." },
+  { goals: { code: 6, data: 6, tech: 6 }, wrap: false, mode: 'perimeter',  hint: "Стены по периметру. Держи дистанцию у границ." },
+  { goals: { code: 7, data: 7, tech: 7 }, wrap: true,  mode: 'night-cone', hint: "Ночь. Стен нет, есть только свет фары. Каждая собранная технология делает луч шире." },
+  { goals: { code: 8, data: 8, tech: 8 }, wrap: false, mode: 'pillars',    hint: "Колонны по всей карте. Проходы узкие, ошибки дороже." },
+  { goals: { code: 9, data: 9, tech: 9 }, wrap: false, mode: 'corridors',  hint: "Финальный челлендж: коридоры. Без права на промах." },
 ];
 
 function currentTickInterval() {
@@ -521,9 +521,13 @@ function loop(t) {
       // не двигаемся, но lastTick подтягиваем — чтобы после старта не было прыжка
       state.lastTick = t;
     }
-    updateEffects();
-    updateEffectChips();
-    draw();
+    // tick() мог объявить уровень пройденным (running=false, level++);
+    // в этом случае не перерисовываем сцену уже под новый уровень
+    if (state.running) {
+      updateEffects();
+      updateEffectChips();
+      draw();
+    }
   }
   requestAnimationFrame(loop);
 }
@@ -767,11 +771,22 @@ function findEmptyCell() {
 
 function draw() {
   const t = TRANSPORTS[state.transport] || TRANSPORTS.metro;
+  const mode = LEVELS[state.level]?.mode;
 
-  // 1. атмосферный фон, специфичный для транспорта
+  // 1. фон + grid — рисуются всегда полностью (даже в ночном режиме фон чуть просвечивает)
   drawBackdrop(t);
+  drawGridLines();
 
-  // 2. grid поверх фона
+  if (mode === 'night-cone') {
+    drawNightScene(t);
+  } else {
+    drawWallsLayer();
+    drawItemsLayer();
+    drawSnake(t);
+  }
+}
+
+function drawGridLines() {
   ctx.strokeStyle = 'rgba(255,255,255,0.035)';
   ctx.lineWidth = 1;
   for (let x = 0; x <= COLS; x++) {
@@ -786,18 +801,110 @@ function draw() {
     ctx.lineTo(canvas.width, y * CELL + 0.5);
     ctx.stroke();
   }
+}
 
-  // 3. walls
+function drawWallsLayer() {
   state.walls.forEach(key => {
     const [x, y] = key.split(',').map(Number);
     drawWall(x, y);
   });
+}
 
-  // 4. items
+function drawItemsLayer() {
   state.items.forEach(drawItem);
+}
 
-  // 5. snake (transport) + апгрейды от собранных кубиков
+/* --- night-cone mode: фара по направлению + силуэты вне света ---- */
+
+function drawNightScene(t) {
+  const head = state.snake[0];
+
+  // 1. почти полностью чёрный слой поверх фона
+  ctx.fillStyle = 'rgba(0, 0, 0, 0.99)';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+  // 2. еле-различимые силуэты вне света
+  ctx.save();
+  ctx.globalAlpha = 0.08;
+  drawWallsLayer();
+  drawItemsLayer();
   drawSnake(t);
+  ctx.restore();
+
+  if (!head) return;
+
+  // 3. зона света: clip по ореолу и перерисовываем сцену полно
+  ctx.save();
+  buildLightPath(head, t);
+  ctx.clip();
+  drawLightWash(head, t);   // яркий тёплый wash в зоне фары
+  drawWallsLayer();
+  drawItemsLayer();
+  drawSnake(t);
+  ctx.restore();
+
+  // 4. кромка света — мягкий цветной кант + большой glow
+  drawLightHaloEdge(head, t);
+}
+
+function getLightGeometry(head) {
+  // pendingDir, если есть, чтобы фара поворачивалась сразу после свайпа
+  const dir = state.pendingDir || state.dir;
+  const cx = head.x * CELL + CELL / 2;
+  const cy = head.y * CELL + CELL / 2;
+
+  // tech bonus: каждый технологический кубик заметно расширяет ореол
+  const tech = Math.min(state.collected.tech, 9);
+  const haloR = CELL * (2.6 + tech * 0.22); // от 2.6 до ~4.6 клеток
+
+  return { cx, cy, dir, haloR };
+}
+
+function buildLightPath(head) {
+  const g = getLightGeometry(head);
+  ctx.beginPath();
+  ctx.arc(g.cx, g.cy, g.haloR, 0, Math.PI * 2);
+}
+
+function drawLightWash(head, t) {
+  const g = getLightGeometry(head);
+  // яркий тёплый wash в цвет фары, плавно переходящий в темноту
+  const hex = t.headDetail;
+  const grad = ctx.createRadialGradient(g.cx, g.cy, 0, g.cx, g.cy, g.haloR);
+  grad.addColorStop(0,    hexToRgba(hex, 0.55));
+  grad.addColorStop(0.45, hexToRgba(hex, 0.22));
+  grad.addColorStop(0.85, hexToRgba(hex, 0.05));
+  grad.addColorStop(1,    hexToRgba(hex, 0));
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+}
+
+function drawLightHaloEdge(head, t) {
+  const g = getLightGeometry(head);
+  ctx.save();
+  ctx.strokeStyle = hexToRgba(t.headDetail, 0.55);
+  ctx.lineWidth = 2;
+  ctx.shadowColor = t.headDetail;
+  ctx.shadowBlur = 28;
+  ctx.beginPath();
+  ctx.arc(g.cx, g.cy, g.haloR, 0, Math.PI * 2);
+  ctx.stroke();
+  // вторая, шире — для дополнительного свечения
+  ctx.strokeStyle = hexToRgba(t.headDetail, 0.18);
+  ctx.lineWidth = 1;
+  ctx.shadowBlur = 14;
+  ctx.beginPath();
+  ctx.arc(g.cx, g.cy, g.haloR + 6, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.restore();
+}
+
+function hexToRgba(hex, alpha) {
+  // принимает #RRGGBB
+  const r = parseInt(hex.slice(1, 3), 16);
+  const g = parseInt(hex.slice(3, 5), 16);
+  const b = parseInt(hex.slice(5, 7), 16);
+  return `rgba(${r}, ${g}, ${b}, ${alpha})`;
 }
 
 /* --- backdrops ---------------------------------------------- */
