@@ -164,8 +164,8 @@ const TRANSPORTS = {
     bgGrad: ['#1F1248', '#0B0524'],
     accent: '#7B6BFF',            // фиолетовый неон тоннеля
     accent2: '#00F0FF',           // голубой кант
-    snakeColor: '#FF2D55',
-    snakeGlow: 'rgba(255, 45, 85, 0.55)',
+    snakeColor: '#30D158',        // зелёный — как буква М метрополитена
+    snakeGlow: 'rgba(48, 209, 88, 0.55)',
     headDetail: '#FFD60A',        // фара
     style: 'metro',
     cornerRadius: 7,              // прямоугольные вагоны
@@ -176,8 +176,8 @@ const TRANSPORTS = {
     bgGrad: ['#1A2D2A', '#0B1716'],
     accent: '#FFC940',             // тёплый свет фонарей/проводов
     accent2: '#F38B2B',
-    snakeColor: '#FF2D55',
-    snakeGlow: 'rgba(255, 45, 85, 0.45)',
+    snakeColor: '#B8BFCC',         // светло-серый
+    snakeGlow: 'rgba(184, 191, 204, 0.45)',
     headDetail: '#FFE066',
     style: 'tram',
     cornerRadius: 5,               // более «прямой» силуэт
@@ -188,9 +188,9 @@ const TRANSPORTS = {
     bgGrad: ['#1F3460', '#0A1428'],
     accent: '#30D158',             // зелёная эко-разметка
     accent2: '#5AC8FA',
-    snakeColor: '#FF2D55',
-    snakeGlow: 'rgba(255, 45, 85, 0.45)',
-    headDetail: '#30D158',
+    snakeColor: '#0A84FF',         // синий — как московские электробусы
+    snakeGlow: 'rgba(10, 132, 255, 0.55)',
+    headDetail: '#5AC8FA',
     style: 'ebus',
     cornerRadius: 11,              // плавный округлый корпус
     windowStyle: 'strip',          // тонкая полоса окон
@@ -252,6 +252,10 @@ const state = {
     magnetUntil: 0,
   },
   magnetStepAt: 0, // timestamp последнего «шага» кубиков в режиме магнита
+  // параллакс-фон: непрерывный сдвиг, накапливается за время движения змейки
+  bgOffsetX: 0,
+  bgOffsetY: 0,
+  bgLastMs: 0,
   onbIndex: 0,
 };
 
@@ -524,6 +528,9 @@ function startLevel() {
   state.effects.magnetUntil = 0;
   state.pendingInversionMs = 0;
   state.magnetStepAt = 0;
+  state.bgOffsetX = 0;
+  state.bgOffsetY = 0;
+  state.bgLastMs = 0;
   state.paused = false;
   state.running = true;
   state.armed = false; // ждём первый ввод
@@ -636,6 +643,17 @@ function loop(t) {
     return;
   }
   if (!state.paused && state.running) {
+    // параллакс-сдвиг: реальное время, направление от снейка
+    if (state.bgLastMs > 0 && state.armed) {
+      const dtMs = t - state.bgLastMs;
+      if (dtMs > 0 && dtMs < 200) {
+        const PX_PER_SEC = 40;
+        state.bgOffsetX -= state.dir.x * PX_PER_SEC * dtMs / 1000;
+        state.bgOffsetY -= state.dir.y * PX_PER_SEC * dtMs / 1000;
+      }
+    }
+    state.bgLastMs = t;
+
     if (state.armed) {
       const interval = currentTickInterval();
       if (t - state.lastTick >= interval) {
@@ -657,6 +675,8 @@ function loop(t) {
       updateEffectChips();
       draw();
     }
+  } else {
+    state.bgLastMs = t; // когда пауза — не накапливаем dt
   }
   requestAnimationFrame(loop);
 }
@@ -1342,16 +1362,25 @@ function hexToRgba(hex, alpha) {
 
 /* --- backdrops ---------------------------------------------- */
 
+// wrap-помощник: возвращает y/x смещение в пределах [0, period)
+function bgWrap(offset, period) {
+  return ((offset % period) + period) % period;
+}
+
 function drawBackdrop(t) {
   const w = canvas.width;
   const h = canvas.height;
+  const mode = LEVELS[state.level]?.mode;
 
-  // base gradient
+  // base gradient — всегда
   const grad = ctx.createLinearGradient(0, 0, 0, h);
   grad.addColorStop(0, t.bgGrad[0]);
   grad.addColorStop(1, t.bgGrad[1]);
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, w, h);
+
+  // на ночном уровне — детали фона не рисуем, чтобы не мешать восприятию темноты
+  if (mode === 'night-cone') return;
 
   if (t.style === 'metro') drawBackdropMetro(t, w, h);
   else if (t.style === 'tram') drawBackdropTram(t, w, h);
@@ -1364,37 +1393,47 @@ function drawBackdropMetro(t, w, h) {
   ctx.fillRect(0, 0, 18, h);
   ctx.fillRect(w - 18, 0, 18, h);
 
-  // верхний/нижний неоновые канты (cyan)
+  // верхний/нижний неоновые канты (cyan) — статичные
   ctx.fillStyle = 'rgba(0, 240, 255, 0.35)';
   ctx.fillRect(18, 0, 2, h);
   ctx.fillRect(w - 20, 0, 2, h);
 
-  // тонкая фиолетовая подсветка-vignette
+  // тонкая фиолетовая подсветка-vignette — статичная
   const vg = ctx.createRadialGradient(w/2, h/2, 80, w/2, h/2, Math.max(w, h));
   vg.addColorStop(0, 'rgba(123, 107, 255, 0.0)');
   vg.addColorStop(1, 'rgba(123, 107, 255, 0.18)');
   ctx.fillStyle = vg;
   ctx.fillRect(0, 0, w, h);
 
-  // повторяющиеся «арки» — поперечные тонкие линии
-  ctx.strokeStyle = 'rgba(123, 107, 255, 0.10)';
-  ctx.lineWidth = 1;
-  for (let y = 40; y < h; y += 80) {
+  // ПАРАЛЛАКС: арки тоннеля — поперечные линии, прокручиваются по вертикали
+  const archPeriod = 64;
+  const archOffset = bgWrap(state.bgOffsetY, archPeriod);
+  ctx.strokeStyle = 'rgba(123, 107, 255, 0.16)';
+  ctx.lineWidth = 1.5;
+  for (let y = archOffset - archPeriod; y < h; y += archPeriod) {
     ctx.beginPath();
     ctx.moveTo(20, y);
     ctx.lineTo(w - 20, y);
     ctx.stroke();
   }
+  // в каждой арке — две точечные «лампы» по краям
+  ctx.fillStyle = 'rgba(0, 240, 255, 0.4)';
+  for (let y = archOffset - archPeriod; y < h; y += archPeriod) {
+    ctx.fillRect(22, y - 1, 3, 3);
+    ctx.fillRect(w - 25, y - 1, 3, 3);
+  }
 
-  // точки-маркеры на полу (тонкая центральная пунктирная линия)
-  ctx.fillStyle = 'rgba(0, 240, 255, 0.12)';
-  for (let y = 16; y < h; y += 28) {
-    ctx.fillRect(w / 2 - 1, y, 2, 8);
+  // ПАРАЛЛАКС: маркеры на полу (центральная пунктирная линия) — быстрее, иллюзия скорости
+  const dotPeriod = 28;
+  const dotOffset = bgWrap(state.bgOffsetY * 1.6, dotPeriod);
+  ctx.fillStyle = 'rgba(0, 240, 255, 0.18)';
+  for (let y = dotOffset - dotPeriod; y < h; y += dotPeriod) {
+    ctx.fillRect(w / 2 - 1, y, 2, 10);
   }
 }
 
 function drawBackdropTram(t, w, h) {
-  // провода сверху — 3 тонких параллельных линии
+  // провода сверху — 3 тонких параллельных линии, статичные
   ctx.strokeStyle = 'rgba(255, 201, 64, 0.22)';
   ctx.lineWidth = 1;
   for (let i = 0; i < 3; i++) {
@@ -1404,24 +1443,32 @@ function drawBackdropTram(t, w, h) {
     ctx.stroke();
   }
 
-  // подвесы (короткие вертикальные «висячие» столбики от верхних проводов)
-  ctx.fillStyle = 'rgba(255, 201, 64, 0.18)';
-  for (let x = 32; x < w; x += 84) {
-    ctx.fillRect(x, 0, 1, 26);
+  // ПАРАЛЛАКС: подвесы — короткие вертикальные «висячие» столбики, едут вбок при горизонтальном движении
+  const stubPeriod = 84;
+  const stubOffset = bgWrap(state.bgOffsetX, stubPeriod);
+  ctx.fillStyle = 'rgba(255, 201, 64, 0.22)';
+  for (let x = stubOffset - stubPeriod; x < w; x += stubPeriod) {
+    ctx.fillRect(x, 0, 1.5, 26);
+    // на каждом 2-м — фонарь
+    ctx.fillStyle = 'rgba(255, 224, 102, 0.5)';
+    ctx.beginPath(); ctx.arc(x + 0.75, 26, 2, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = 'rgba(255, 201, 64, 0.22)';
   }
 
-  // полосы тротуара — горизонтальные тёмные линии
-  ctx.strokeStyle = 'rgba(255, 255, 255, 0.03)';
+  // ПАРАЛЛАКС: полосы тротуара — горизонтальные тёмные линии, по вертикали
+  const stripePeriod = 60;
+  const stripeOffset = bgWrap(state.bgOffsetY, stripePeriod);
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.04)';
   ctx.lineWidth = 1;
-  for (let y = 60; y < h; y += 60) {
+  for (let y = stripeOffset - stripePeriod; y < h; y += stripePeriod) {
     ctx.beginPath();
     ctx.moveTo(0, y);
     ctx.lineTo(w, y);
     ctx.stroke();
   }
 
-  // рельсы — две параллельные линии в нижней части (как направляющие)
-  ctx.strokeStyle = 'rgba(243, 139, 43, 0.18)';
+  // рельсы — две параллельные линии в центре, статичные
+  ctx.strokeStyle = 'rgba(243, 139, 43, 0.20)';
   ctx.lineWidth = 1.5;
   ctx.beginPath();
   ctx.moveTo(w / 2 - 18, 0);
@@ -1429,6 +1476,14 @@ function drawBackdropTram(t, w, h) {
   ctx.moveTo(w / 2 + 18, 0);
   ctx.lineTo(w / 2 + 18, h);
   ctx.stroke();
+
+  // ПАРАЛЛАКС: шпалы между рельсами — короткие штрихи, по вертикали
+  const sleeperPeriod = 32;
+  const sleeperOffset = bgWrap(state.bgOffsetY, sleeperPeriod);
+  ctx.fillStyle = 'rgba(243, 139, 43, 0.10)';
+  for (let y = sleeperOffset - sleeperPeriod; y < h; y += sleeperPeriod) {
+    ctx.fillRect(w / 2 - 22, y, 44, 2);
+  }
 
   // мягкая верхняя «улица» — vignette
   const vg = ctx.createLinearGradient(0, 0, 0, h);
@@ -1439,43 +1494,60 @@ function drawBackdropTram(t, w, h) {
 }
 
 function drawBackdropEbus(t, w, h) {
-  // дорожная разметка по центру — пунктирная линия
-  ctx.strokeStyle = 'rgba(255, 255, 255, 0.18)';
-  ctx.lineWidth = 2;
-  ctx.setLineDash([18, 14]);
-  ctx.beginPath();
-  ctx.moveTo(w / 2, 0);
-  ctx.lineTo(w / 2, h);
-  ctx.stroke();
-  ctx.setLineDash([]);
+  // ПАРАЛЛАКС: дорожная разметка по центру — пунктирная линия
+  const dashLen = 18, dashGap = 14;
+  const dashPeriod = dashLen + dashGap;
+  const dashOffset = bgWrap(state.bgOffsetY, dashPeriod);
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.22)';
+  for (let y = dashOffset - dashPeriod; y < h; y += dashPeriod) {
+    ctx.fillRect(w / 2 - 1.5, y, 3, dashLen);
+  }
 
-  // боковые «обочины» — тонкие зелёные эко-полосы
+  // боковые «обочины» — тонкие зелёные эко-полосы, статичные
   ctx.fillStyle = 'rgba(48, 209, 88, 0.28)';
   ctx.fillRect(14, 0, 2, h);
   ctx.fillRect(w - 16, 0, 2, h);
 
-  // «зарядные» вспышки сверху
-  ctx.fillStyle = 'rgba(90, 200, 250, 0.10)';
-  for (let i = 0; i < 4; i++) {
-    ctx.fillRect(20 + i * (w - 40) / 4, 4, 10, 1);
+  // ПАРАЛЛАКС: диагональные cyan-штрихи по сторонам (как электро-разряд) — медленные
+  const bandPeriod = 70;
+  const bandOffset = bgWrap(state.bgOffsetY * 0.6, bandPeriod);
+  ctx.strokeStyle = 'rgba(90, 200, 250, 0.18)';
+  ctx.lineWidth = 1.2;
+  for (let y = bandOffset - bandPeriod; y < h; y += bandPeriod) {
+    ctx.beginPath();
+    ctx.moveTo(20, y);
+    ctx.lineTo(36, y + 14);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(w - 20, y);
+    ctx.lineTo(w - 36, y + 14);
+    ctx.stroke();
   }
 
-  // лёгкий cyan glow по всему полю
-  const vg = ctx.createRadialGradient(w/2, h*0.7, 60, w/2, h*0.7, Math.max(w, h));
-  vg.addColorStop(0, 'rgba(48, 209, 88, 0.10)');
-  vg.addColorStop(1, 'rgba(48, 209, 88, 0.0)');
-  ctx.fillStyle = vg;
-  ctx.fillRect(0, 0, w, h);
+  // «зарядные» вспышки сверху — статичные
+  ctx.fillStyle = 'rgba(90, 200, 250, 0.18)';
+  for (let i = 0; i < 4; i++) {
+    ctx.fillRect(20 + i * (w - 40) / 4, 4, 10, 1.5);
+  }
 
-  // полосы дороги
-  ctx.strokeStyle = 'rgba(255, 255, 255, 0.025)';
+  // ПАРАЛЛАКС: горизонтальные полосы дороги — мягкие, по вертикали
+  const roadPeriod = 40;
+  const roadOffset = bgWrap(state.bgOffsetY, roadPeriod);
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.04)';
   ctx.lineWidth = 1;
-  for (let y = 40; y < h; y += 40) {
+  for (let y = roadOffset - roadPeriod; y < h; y += roadPeriod) {
     ctx.beginPath();
     ctx.moveTo(0, y);
     ctx.lineTo(w, y);
     ctx.stroke();
   }
+
+  // лёгкий cyan glow по всему полю — статичный
+  const vg = ctx.createRadialGradient(w/2, h*0.7, 60, w/2, h*0.7, Math.max(w, h));
+  vg.addColorStop(0, 'rgba(48, 209, 88, 0.10)');
+  vg.addColorStop(1, 'rgba(48, 209, 88, 0.0)');
+  ctx.fillStyle = vg;
+  ctx.fillRect(0, 0, w, h);
 }
 
 function drawWall(x, y) {
