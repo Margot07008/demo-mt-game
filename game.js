@@ -857,8 +857,8 @@ function handlePickup(item) {
 }
 
 function fireMystery() {
-  const roll = Math.random();
-  if (roll < 0.33) {
+  // 50/50: бонус или подстава
+  if (Math.random() < 0.5) {
     // bonus — тост, игра продолжается. 4 равновероятных эффекта.
     const bonus = Math.floor(Math.random() * 4);
     if (bonus === 0) {
@@ -882,7 +882,7 @@ function fireMystery() {
       showToast('// magnet on · 6 сек кубики идут к тебе', 'good');
     }
     updateHud();
-  } else if (roll < 0.66) {
+  } else {
     // penalty — модалка с пояснением, эффект применяется после клика
     const penalty = Math.random() < 0.5 ? 'invert' : 'flip';
     if (penalty === 'invert') {
@@ -906,26 +906,7 @@ function fireMystery() {
         }
       );
     }
-  } else {
-    // fact — открываем модалку и ставим игру на паузу
-    showFactModal(pickFact());
   }
-}
-
-function showFactModal(text) {
-  state.paused = true;
-  state.armed = false; // после клика «Продолжить» ждём ввод направления
-  overlayEl.hidden = false;
-  overlayEl.classList.add('is-fact');
-  overlayText.textContent = '“' + text + '”';
-  overlayAction.textContent = 'Продолжить';
-  overlayAction.onclick = () => {
-    overlayEl.classList.remove('is-fact');
-    hideOverlay();
-    state.paused = false;
-    state.lastTick = performance.now();
-    showStartHint(true);
-  };
 }
 
 function showPenaltyModal(title, text, applyEffect) {
@@ -2134,8 +2115,8 @@ $('#btn-pause').addEventListener('click', togglePause);
 
 function togglePause() {
   if (state.screen !== 'game' || !state.running) return;
-  // не трогаем фактовую/штрафную модалку — их закрывают только свои кнопки
-  if (overlayEl.classList.contains('is-fact') || overlayEl.classList.contains('is-penalty')) return;
+  // не трогаем штрафную модалку — её закрывает только своя кнопка
+  if (overlayEl.classList.contains('is-penalty')) return;
   state.paused = !state.paused;
   if (state.paused) {
     showOverlay('// paused', 'Продолжить', () => {

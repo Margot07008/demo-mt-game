@@ -1020,55 +1020,6 @@ img, svg { display: block; max-width: 100%; }
 }
 .overlay-card .cta--ghost:hover { border-color: var(--c-code); color: var(--c-code); }
 
-/* fact modal — content-styled overlay (mystery cube payload) */
-.game__overlay.is-fact .overlay-card {
-  max-width: 340px;
-  padding: 24px;
-  text-align: left;
-  position: relative;
-  border-color: rgba(255, 214, 10, 0.35);
-  background: linear-gradient(180deg, var(--g-bg-2) 0%, var(--g-bg-1) 100%);
-  overflow: hidden;
-}
-.game__overlay.is-fact .overlay-card::before {
-  content: "// FACT · MT IT";
-  display: block;
-  font-family: var(--f-mono);
-  color: var(--c-mystery);
-  font-size: 11px;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  margin-bottom: 14px;
-}
-.game__overlay.is-fact .overlay-card::after {
-  content: "";
-  position: absolute;
-  bottom: -60px; right: -60px;
-  width: 180px; height: 180px;
-  background: radial-gradient(circle, rgba(255, 214, 10, 0.18) 0%, transparent 70%);
-  pointer-events: none;
-}
-.game__overlay.is-fact .overlay-card__text {
-  font-family: var(--f-display);
-  font-size: 18px;
-  line-height: 1.3;
-  letter-spacing: -0.01em;
-  text-align: left;
-  color: var(--g-text);
-  margin: 0 0 20px;
-  position: relative;
-  z-index: 1;
-}
-.game__overlay.is-fact .cta--ghost {
-  width: 100%;
-  border-color: rgba(255, 214, 10, 0.4);
-  color: var(--c-mystery);
-}
-.game__overlay.is-fact .cta--ghost:hover {
-  border-color: var(--c-mystery);
-  background: rgba(255, 214, 10, 0.08);
-}
-
 /* penalty modal — красная тема для подстав */
 .game__overlay.is-penalty .overlay-card {
   max-width: 340px;
